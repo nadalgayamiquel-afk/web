@@ -5,7 +5,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import Link from "next/link";
 import { useClubConfig } from "@/app/lib/useClubConfig";
 import { findRivalEscudoUrl } from "@/app/lib/rivales";
-import { getActiveJugadores, getEventosBloquesBBDD, saveFullPlanificacionBBDD, saveMinutosJugadorEvento, getMinutosJugadorEventoAll, getPlayerEventsBBDD, savePlayerEventAssignments, saveEventDetailBBDD, getPlayerCommentsBBDD, saveSingleBloqueBBDD, updateSesionDia, upsertSingleRivalBBDD, getSesionesDiaRange } from "../actions";
+import { getActiveJugadores, getEventosBloquesBBDD, saveFullPlanificacionBBDD, saveMinutosJugadorEvento, getMinutosJugadorEventoAll, getPlayerEventsBBDD, savePlayerEventAssignments, saveEventDetailBBDD, getPlayerCommentsBBDD, saveSingleBloqueBBDD, updateSesionDia, upsertSingleRivalBBDD, getSesionesDiaRange, getCalendarioConvocatoriasServer, saveCalendarioConvocatoriasServer } from "../actions";
 
 export type EventoBloque = {
   id: string;
@@ -282,74 +282,225 @@ export default function EventosCalendarPage() {
     });
   };
 
-  // OPCIÓN DE FILA DE CONVOCATORIA (30 MIN ANTES DEL PRIMER EVENTO)
-  const [showConvocatoriaRow, setShowConvocatoriaRow] = useState<boolean>(() => {
+  // OPCIÓN DE FILA DE CONVOCATORIA (30 MIN ANTES DEL PRIMER EVENTO O HORA FIJADA POR DÍA)
+  const [showConvocatoriaRow, setShowConvocatoriaRow] = useState<boolean>(true);
+  const [convocatoriaOffsetMins, setConvocatoriaOffsetMins] = useState<number>(30);
+  const [customConvocatorias, setCustomConvocatorias] = useState<Record<string, string>>({});
+  const [defaultConvocatoriaTime, setDefaultConvocatoriaTime] = useState<string>("09:30");
+  const [convocatoriaModalDay, setConvocatoriaModalDay] = useState<{
+    dateStr: string;
+    dayName: string;
+    firstSessionHora?: string;
+    autoTime: string;
+    isCustom: boolean;
+  } | null>(null);
+  const [convocatoriaInputVal, setConvocatoriaInputVal] = useState<string>("");
+  const [convocatoriaSaveFeedback, setConvocatoriaSaveFeedback] = useState<string | null>(null);
+
+  const persistConvocatorias = useCallback(
+    (
+      nextCustom: Record<string, string>,
+      nextShow: boolean,
+      nextOffset: number,
+      nextDefaultTime: string
+    ) => {
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem("custom_convocatorias_v1", JSON.stringify(nextCustom));
+          localStorage.setItem("show_convocatoria_row", String(nextShow));
+          localStorage.setItem("convocatoria_offset_mins", String(nextOffset));
+          localStorage.setItem("default_convocatoria_time_v1", nextDefaultTime);
+        } catch (e) {}
+      }
+      saveCalendarioConvocatoriasServer({
+        customConvocatorias: nextCustom,
+        showConvocatoriaRow: nextShow,
+        convocatoriaOffsetMins: nextOffset,
+        defaultConvocatoriaTime: nextDefaultTime,
+      }).catch((err) => {
+        console.warn("No se pudo sincronizar convocatorias en servidor:", err);
+      });
+    },
+    []
+  );
+
+  // Cargar convocatorias desde localStorage + Supabase al montar (sin desajustes SSR)
+  useEffect(() => {
+    let localCustom: Record<string, string> = {};
+    let localShow = true;
+    let localOffset = 30;
+    let localDefault = "09:30";
+
     if (typeof window !== "undefined") {
       try {
-        const saved = localStorage.getItem("show_convocatoria_row");
-        return saved !== null ? saved === "true" : true;
-      } catch (e) {
-        return true;
-      }
+        const sRow = localStorage.getItem("show_convocatoria_row");
+        if (sRow !== null) localShow = sRow === "true";
+        const sOff = localStorage.getItem("convocatoria_offset_mins");
+        if (sOff && !isNaN(Number(sOff))) localOffset = Number(sOff);
+        const sCust = localStorage.getItem("custom_convocatorias_v1");
+        if (sCust) {
+          const parsed = JSON.parse(sCust);
+          if (parsed && typeof parsed === "object") localCustom = parsed;
+        }
+        const sDef = localStorage.getItem("default_convocatoria_time_v1");
+        if (sDef && sDef.trim()) localDefault = sDef.trim();
+      } catch (e) {}
     }
-    return true;
-  });
+
+    setShowConvocatoriaRow(localShow);
+    setConvocatoriaOffsetMins(localOffset);
+    setCustomConvocatorias(localCustom);
+    setDefaultConvocatoriaTime(localDefault);
+
+    getCalendarioConvocatoriasServer()
+      .then((serverCfg) => {
+        if (!serverCfg) {
+          // Si hay datos locales previos que aún no estaban en Supabase, subirlos automáticamente
+          if (Object.keys(localCustom).length > 0 || localOffset !== 30 || !localShow) {
+            saveCalendarioConvocatoriasServer({
+              customConvocatorias: localCustom,
+              showConvocatoriaRow: localShow,
+              convocatoriaOffsetMins: localOffset,
+              defaultConvocatoriaTime: localDefault,
+            }).catch(() => {});
+          }
+          return;
+        }
+        const mergedCustom = {
+          ...localCustom,
+          ...(serverCfg.customConvocatorias || {}),
+        };
+        const mergedShow =
+          typeof serverCfg.showConvocatoriaRow === "boolean"
+            ? serverCfg.showConvocatoriaRow
+            : localShow;
+        const mergedOffset =
+          typeof serverCfg.convocatoriaOffsetMins === "number"
+            ? serverCfg.convocatoriaOffsetMins
+            : localOffset;
+        const mergedDefault = serverCfg.defaultConvocatoriaTime || localDefault;
+
+        setCustomConvocatorias(mergedCustom);
+        setShowConvocatoriaRow(mergedShow);
+        setConvocatoriaOffsetMins(mergedOffset);
+        setDefaultConvocatoriaTime(mergedDefault);
+
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem("custom_convocatorias_v1", JSON.stringify(mergedCustom));
+            localStorage.setItem("show_convocatoria_row", String(mergedShow));
+            localStorage.setItem("convocatoria_offset_mins", String(mergedOffset));
+            localStorage.setItem("default_convocatoria_time_v1", mergedDefault);
+          } catch (e) {}
+        }
+      })
+      .catch((err) => {
+        console.warn("Error cargando convocatorias desde servidor:", err);
+      });
+  }, []);
 
   const handleToggleConvocatoriaRow = () => {
     setShowConvocatoriaRow((prev) => {
       const next = !prev;
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem("show_convocatoria_row", String(next));
-        } catch (e) {}
-      }
+      persistConvocatorias(customConvocatorias, next, convocatoriaOffsetMins, defaultConvocatoriaTime);
       return next;
     });
   };
 
-  // MINUTOS DE ANTELACIÓN DE LA CONVOCATORIA (POR DEFECTO 30 MIN, CONFIGURABLE A 15, 20, O CUALQUIER VALOR)
-  const [convocatoriaOffsetMins, setConvocatoriaOffsetMins] = useState<number>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("convocatoria_offset_mins");
-        return saved ? Number(saved) || 30 : 30;
-      } catch (e) {
-        return 30;
-      }
-    }
-    return 30;
-  });
-
   const handleChangeConvocatoriaOffset = (mins: number) => {
     setConvocatoriaOffsetMins(mins);
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.setItem("convocatoria_offset_mins", String(mins));
-      } catch (e) {}
-    }
+    persistConvocatorias(customConvocatorias, showConvocatoriaRow, mins, defaultConvocatoriaTime);
   };
 
-  const [customConvocatorias, setCustomConvocatorias] = useState<Record<string, string>>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("custom_convocatorias_v1");
-        return saved ? JSON.parse(saved) : {};
-      } catch (e) {
-        return {};
-      }
+  const handleSetCustomConvocatoria = (
+    dateStr: string,
+    timeVal: string,
+    overrideOffset?: number
+  ) => {
+    const clean = timeVal.trim();
+    const nextCustom = { ...customConvocatorias };
+    if (clean === "") {
+      delete nextCustom[dateStr];
+    } else {
+      nextCustom[dateStr] = clean;
     }
-    return {};
-  });
+    const nextDefault =
+      clean && clean !== "__NONE__" ? clean : defaultConvocatoriaTime;
+    const nextOffset = overrideOffset !== undefined ? overrideOffset : convocatoriaOffsetMins;
 
-  const handleSetCustomConvocatoria = (dateStr: string, timeVal: string) => {
-    setCustomConvocatorias((prev) => {
-      const next = { ...prev, [dateStr]: timeVal };
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem("custom_convocatorias_v1", JSON.stringify(next));
-        } catch (e) {}
+    setCustomConvocatorias(nextCustom);
+    if (nextDefault !== defaultConvocatoriaTime) setDefaultConvocatoriaTime(nextDefault);
+    if (overrideOffset !== undefined) setConvocatoriaOffsetMins(overrideOffset);
+
+    persistConvocatorias(nextCustom, showConvocatoriaRow, nextOffset, nextDefault);
+  };
+
+  const handleApplyConvocatoriaToWeek = (
+    dates: string[],
+    timeVal: string
+  ) => {
+    const clean = timeVal.trim();
+    if (!clean) return;
+    const nextCustom = { ...customConvocatorias };
+    dates.forEach((dStr) => {
+      nextCustom[dStr] = clean;
+    });
+    const nextDefault = clean !== "__NONE__" ? clean : defaultConvocatoriaTime;
+    setCustomConvocatorias(nextCustom);
+    setDefaultConvocatoriaTime(nextDefault);
+    persistConvocatorias(nextCustom, showConvocatoriaRow, convocatoriaOffsetMins, nextDefault);
+  };
+
+  const resolveConvocatoriaForDate = useCallback(
+    (dateStr: string, dayEventsList: EventoItem[]) => {
+      const firstSession =
+        dayEventsList.find((e) => e.horaInicio && !/convocatoria/i.test(e.codigo + " " + e.nombreCompleto)) ||
+        dayEventsList.find((e) => e.horaInicio);
+      const autoTime = firstSession ? getConvocatoriaTime(firstSession.horaInicio, convocatoriaOffsetMins) : "";
+      const rawCustom = customConvocatorias[dateStr];
+      if (rawCustom === "__NONE__") {
+        return {
+          displayTime: "",
+          isCustom: true,
+          isHidden: true,
+          autoTime,
+          firstSessionHora: firstSession?.horaInicio,
+        };
       }
-      return next;
+      if (rawCustom && rawCustom.trim() !== "") {
+        return {
+          displayTime: rawCustom.trim(),
+          isCustom: true,
+          isHidden: false,
+          autoTime,
+          firstSessionHora: firstSession?.horaInicio,
+        };
+      }
+      return {
+        displayTime: autoTime,
+        isCustom: false,
+        isHidden: false,
+        autoTime,
+        firstSessionHora: firstSession?.horaInicio,
+      };
+    },
+    [customConvocatorias, convocatoriaOffsetMins]
+  );
+
+  const openConvocatoriaModal = (
+    dateStr: string,
+    dayName: string,
+    dayEventsList: EventoItem[]
+  ) => {
+    const info = resolveConvocatoriaForDate(dateStr, dayEventsList);
+    setConvocatoriaInputVal(info.displayTime || info.autoTime || defaultConvocatoriaTime || "09:30");
+    setConvocatoriaSaveFeedback(null);
+    setConvocatoriaModalDay({
+      dateStr,
+      dayName,
+      firstSessionHora: info.firstSessionHora,
+      autoTime: info.autoTime,
+      isCustom: info.isCustom,
     });
   };
 
@@ -3095,6 +3246,42 @@ export default function EventosCalendarPage() {
                 <h2 style={{ fontSize: "18px", fontWeight: 900, margin: "2px 0 0 0" }}>{selectedDateStr}</h2>
               </div>
 
+              {showConvocatoriaRow && (() => {
+                const todayEvents = filteredEventos
+                  .filter((e) => e.fecha === selectedDateStr)
+                  .sort(sortDayEvents);
+                const convInfo = resolveConvocatoriaForDate(selectedDateStr, todayEvents);
+                return (
+                  <div
+                    onClick={() => openConvocatoriaModal(selectedDateStr, selectedDateStr, todayEvents)}
+                    style={{
+                      marginBottom: "12px",
+                      padding: "8px 10px",
+                      borderRadius: "7px",
+                      background: "#d9e1f2",
+                      border: "1px solid #7f99b8",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
+                    title="Clic para editar la hora de convocatoria de este día"
+                  >
+                    <div>
+                      <div style={{ fontSize: "9.5px", fontWeight: 900, color: "#1e3a8a", textTransform: "uppercase" }}>
+                        🔔 Convocatoria {convInfo.isCustom && !convInfo.isHidden ? "· Fija" : ""}
+                      </div>
+                      <div style={{ fontSize: "13px", fontWeight: 900, color: "#0f172a" }}>
+                        {convInfo.displayTime || "Sin asignar"}
+                      </div>
+                    </div>
+                    <span className="no-print" style={{ fontSize: "11px", fontWeight: 800, color: "#1e3a8a" }}>
+                      ✏️
+                    </span>
+                  </div>
+                );
+              })()}
+
               <div style={{ marginBottom: "16px" }}>
                 <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#64748b", textTransform: "uppercase" }}>
                   Eventos del día ({filteredEventos.filter((e) => e.fecha === selectedDateStr).length})
@@ -3335,7 +3522,7 @@ export default function EventosCalendarPage() {
                   })}
                 </tr>
 
-                {/* FILA DE CONVOCATORIA (ENTRE EL DÍA Y EL PRIMER EVENTO, ALTURA DEL DÍA, CELDA EN GRIS, 30 MIN ANTES) */}
+                {/* FILA DE CONVOCATORIA (ENTRE EL DÍA Y EL PRIMER EVENTO, ALTURA DEL DÍA, CELDA EN GRIS, 30 MIN ANTES O HORA FIJADA) */}
                 {showConvocatoriaRow && (
                   <tr className="convocatoria-row">
                     {microcicloDays.map((day, idx) => {
@@ -3343,23 +3530,13 @@ export default function EventosCalendarPage() {
                         .filter((e) => e.fecha === day.dateStr)
                         .sort(sortDayEvents);
 
-                      // Buscar el primer evento con hora (si ya hay uno manual de convocatoria, se busca la sesión real)
-                      const firstSession =
-                        dayEvents.find((e) => e.horaInicio && !/convocatoria/i.test(e.codigo + " " + e.nombreCompleto)) ||
-                        dayEvents.find((e) => e.horaInicio);
-
-                      const autoTime = firstSession ? getConvocatoriaTime(firstSession.horaInicio, convocatoriaOffsetMins) : "";
-                      const displayTime = customConvocatorias[day.dateStr] || autoTime;
+                      const convInfo = resolveConvocatoriaForDate(day.dateStr, dayEvents);
+                      const { displayTime, isCustom, isHidden } = convInfo;
 
                       return (
                         <th
                           key={`conv-${idx}`}
-                          onClick={() => {
-                            const val = window.prompt(`Hora de convocatoria para el ${day.dayName} (${day.dateStr}):`, displayTime || "09:30");
-                            if (val !== null) {
-                              handleSetCustomConvocatoria(day.dateStr, val.trim());
-                            }
-                          }}
+                          onClick={() => openConvocatoriaModal(day.dateStr, day.dayName, dayEvents)}
                           style={{
                             background: "#d9e1f2",
                             border: "1px solid #7f99b8",
@@ -3370,16 +3547,34 @@ export default function EventosCalendarPage() {
                             height: "34px",
                             boxSizing: "border-box",
                             cursor: "pointer",
+                            position: "relative",
                           }}
-                          title="Clic para personalizar la convocatoria de este día"
+                          title={
+                            isCustom && !isHidden
+                              ? `Hora fija guardada (${displayTime}). Clic para modificar o volver a automática.`
+                              : "Clic para fijar la hora de convocatoria de este día"
+                          }
                         >
                           {displayTime ? (
                             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", lineHeight: 1.15 }}>
                               <span style={{ fontSize: "9px", fontWeight: 900, textTransform: "uppercase", letterSpacing: "0.2px" }}>
                                 CONVOCATORIA
                               </span>
-                              <span style={{ fontSize: "10px", fontWeight: 800, marginTop: "1px" }}>
+                              <span style={{ fontSize: "10px", fontWeight: 800, marginTop: "1px", display: "inline-flex", alignItems: "center", gap: "3px" }}>
                                 {displayTime}
+                                {isCustom && (
+                                  <span
+                                    className="no-print"
+                                    style={{
+                                      width: "5px",
+                                      height: "5px",
+                                      borderRadius: "50%",
+                                      background: "#0284c7",
+                                      display: "inline-block",
+                                    }}
+                                    title="Hora guardada permanentemente"
+                                  />
+                                )}
                               </span>
                             </div>
                           ) : (
@@ -3582,22 +3777,51 @@ export default function EventosCalendarPage() {
                 <div style={{ padding: "10px", fontSize: "10px", fontWeight: 900, color: "#64748b", textAlign: "center", borderRight: "1px solid #cbd5e1" }}>
                   HORA
                 </div>
-                {microcicloDays.map((day) => (
-                  <div
-                    key={day.dateStr}
-                    onClick={() => setSelectedDateStr(day.dateStr)}
-                    style={{
-                      padding: "8px",
-                      textAlign: "center",
-                      borderRight: "1px solid #e2e8f0",
-                      background: day.isToday ? "#e0f2fe" : "transparent",
-                      cursor: "pointer",
-                    }}
-                  >
-                    <div style={{ fontSize: "10px", fontWeight: 900, color: day.isToday ? "#0369a1" : "#475569" }}>{day.dayName}</div>
-                    <div style={{ fontSize: "15px", fontWeight: 900, color: day.isToday ? "#0284c7" : "#0f172a" }}>{day.dayNum} {day.monthShort}</div>
-                  </div>
-                ))}
+                {microcicloDays.map((day) => {
+                  const dayEventsSorted = filteredEventos
+                    .filter((e) => e.fecha === day.dateStr)
+                    .sort(sortDayEvents);
+                  const convInfo = resolveConvocatoriaForDate(day.dateStr, dayEventsSorted);
+                  return (
+                    <div
+                      key={day.dateStr}
+                      onClick={() => setSelectedDateStr(day.dateStr)}
+                      style={{
+                        padding: "8px",
+                        textAlign: "center",
+                        borderRight: "1px solid #e2e8f0",
+                        background: day.isToday ? "#e0f2fe" : "transparent",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <div style={{ fontSize: "10px", fontWeight: 900, color: day.isToday ? "#0369a1" : "#475569" }}>{day.dayName}</div>
+                      <div style={{ fontSize: "15px", fontWeight: 900, color: day.isToday ? "#0284c7" : "#0f172a" }}>{day.dayNum} {day.monthShort}</div>
+                      {showConvocatoriaRow && (
+                        <div
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openConvocatoriaModal(day.dateStr, day.dayName, dayEventsSorted);
+                          }}
+                          style={{
+                            marginTop: "4px",
+                            padding: "2px 6px",
+                            borderRadius: "4px",
+                            background: "#d9e1f2",
+                            border: "1px solid #7f99b8",
+                            fontSize: "9.5px",
+                            fontWeight: 800,
+                            color: "#0f172a",
+                            display: "inline-block",
+                            cursor: "pointer",
+                          }}
+                          title="Clic para fijar la hora de convocatoria de este día"
+                        >
+                          🔔 {convInfo.displayTime || "Conv. -"}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
 
               {/* CUERPO DEL CRONOGRAMA: HORAS (08:00 A 21:00) + BLOQUES POSICIONADOS */}
@@ -4496,6 +4720,278 @@ export default function EventosCalendarPage() {
           </form>
         </div>
       )}
+
+      {/* MODAL EDITOR DE HORA DE CONVOCATORIA (PERSISTENTE EN BBDD) */}
+      {convocatoriaModalDay && (() => {
+        const normalizeTimeInput = (raw: string) => {
+          const t = raw.trim();
+          const m = t.match(/^(\d{1,2})[:.](\d{2})$/);
+          if (m) {
+            const hh = String(Math.min(23, parseInt(m[1], 10))).padStart(2, "0");
+            const mm = String(Math.min(59, parseInt(m[2], 10))).padStart(2, "0");
+            return `${hh}:${mm}`;
+          }
+          return t;
+        };
+
+        const computeDiffMinsFromFirstSession = (): number | null => {
+          if (!convocatoriaModalDay.firstSessionHora) return null;
+          const norm = normalizeTimeInput(convocatoriaInputVal);
+          const mIn = norm.match(/^(\d{2}):(\d{2})/);
+          const mSess = convocatoriaModalDay.firstSessionHora.trim().match(/^(\d{1,2}):(\d{2})/);
+          if (!mIn || !mSess) return null;
+          const inTotal = parseInt(mIn[1], 10) * 60 + parseInt(mIn[2], 10);
+          const sessTotal = parseInt(mSess[1], 10) * 60 + parseInt(mSess[2], 10);
+          const diff = sessTotal - inTotal;
+          if (diff >= 0 && diff <= 240) return diff;
+          return null;
+        };
+
+        const diffMins = computeDiffMinsFromFirstSession();
+
+        const handleSubmitConvocatoria = (e: React.FormEvent) => {
+          e.preventDefault();
+          const normalized = normalizeTimeInput(convocatoriaInputVal);
+          handleSetCustomConvocatoria(convocatoriaModalDay.dateStr, normalized);
+          setConvocatoriaModalDay(null);
+        };
+
+        return (
+          <div
+            className="no-print"
+            onClick={() => setConvocatoriaModalDay(null)}
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(15, 23, 42, 0.55)",
+              backdropFilter: "blur(3px)",
+              zIndex: 1100,
+              display: "grid",
+              placeItems: "center",
+              padding: "16px",
+            }}
+          >
+            <form
+              onSubmit={handleSubmitConvocatoria}
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                background: "#ffffff",
+                borderRadius: "14px",
+                padding: "18px 20px",
+                maxWidth: "410px",
+                width: "100%",
+                boxShadow: "0 20px 35px -5px rgba(0,0,0,0.25)",
+                border: "1px solid #cbd5e1",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #e2e8f0", paddingBottom: "10px", marginBottom: "14px" }}>
+                <div>
+                  <div style={{ fontSize: "10px", fontWeight: 900, color: "#0284c7", textTransform: "uppercase", letterSpacing: "0.4px" }}>
+                    🔔 Hora de Convocatoria · Guardado Permanente
+                  </div>
+                  <div style={{ fontSize: "14px", fontWeight: 900, color: "#0f172a", marginTop: "2px" }}>
+                    {convocatoriaModalDay.dayName} ({convocatoriaModalDay.dateStr})
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setConvocatoriaModalDay(null)}
+                  style={{ border: "none", background: "#f1f5f9", borderRadius: "6px", width: "28px", height: "28px", fontSize: "14px", cursor: "pointer", fontWeight: 900, color: "#475569" }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div style={{ marginBottom: "12px" }}>
+                <label style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#334155", marginBottom: "5px" }}>
+                  Hora (ej. 09:30) o nota breve (ej. 09:30 Aeropuerto):
+                </label>
+                <input
+                  type="text"
+                  autoFocus
+                  value={convocatoriaInputVal}
+                  onChange={(e) => setConvocatoriaInputVal(e.target.value)}
+                  placeholder="09:30"
+                  style={{
+                    width: "100%",
+                    padding: "9px 12px",
+                    borderRadius: "8px",
+                    border: "2px solid #0284c7",
+                    fontSize: "15px",
+                    fontWeight: 900,
+                    color: "#0f172a",
+                    textAlign: "center",
+                    outline: "none",
+                    boxSizing: "border-box",
+                  }}
+                />
+                {convocatoriaModalDay.firstSessionHora && (
+                  <div style={{ fontSize: "10.5px", color: "#64748b", marginTop: "5px", textAlign: "center" }}>
+                    Primera sesión del día: <strong style={{ color: "#0f172a" }}>{convocatoriaModalDay.firstSessionHora}</strong>
+                    {diffMins !== null && (
+                      <span> · ({diffMins} min antes)</span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* ACCESOS RÁPIDOS DE ANTELACIÓN SI HAY PRIMERA SESIÓN */}
+              {convocatoriaModalDay.firstSessionHora && (
+                <div style={{ marginBottom: "14px" }}>
+                  <div style={{ fontSize: "10px", fontWeight: 800, color: "#64748b", marginBottom: "5px", textTransform: "uppercase" }}>
+                    Atajos respecto a las {convocatoriaModalDay.firstSessionHora}:
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "5px" }}>
+                    {[15, 20, 30, 45, 60, 90].map((m) => {
+                      const tCalc = getConvocatoriaTime(convocatoriaModalDay.firstSessionHora, m);
+                      const isSel = normalizeTimeInput(convocatoriaInputVal) === tCalc;
+                      return (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setConvocatoriaInputVal(tCalc)}
+                          style={{
+                            padding: "4px 8px",
+                            borderRadius: "6px",
+                            border: isSel ? "1.5px solid #0284c7" : "1px solid #cbd5e1",
+                            background: isSel ? "#e0f2fe" : "#f8fafc",
+                            color: isSel ? "#0369a1" : "#334155",
+                            fontSize: "10.5px",
+                            fontWeight: 800,
+                            cursor: "pointer",
+                          }}
+                        >
+                          -{m}m ({tCalc})
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* BOTONES PRINCIPALES DE GUARDADO */}
+              <div style={{ display: "flex", flexDirection: "column", gap: "7px" }}>
+                <button
+                  type="submit"
+                  style={{
+                    width: "100%",
+                    background: "linear-gradient(135deg, #0284c7, #1e3a8a)",
+                    color: "#ffffff",
+                    border: "none",
+                    borderRadius: "8px",
+                    padding: "9px 14px",
+                    fontSize: "12px",
+                    fontWeight: 900,
+                    cursor: "pointer",
+                    boxShadow: "0 2px 6px rgba(2,132,199,0.3)",
+                  }}
+                >
+                  💾 Guardar hora para este día
+                </button>
+
+                {diffMins !== null && diffMins !== convocatoriaOffsetMins && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const normalized = normalizeTimeInput(convocatoriaInputVal);
+                      handleSetCustomConvocatoria(convocatoriaModalDay.dateStr, normalized, diffMins);
+                      setConvocatoriaModalDay(null);
+                    }}
+                    style={{
+                      width: "100%",
+                      background: "#f0fdf4",
+                      color: "#166534",
+                      border: "1px solid #86efac",
+                      borderRadius: "8px",
+                      padding: "7px 12px",
+                      fontSize: "11px",
+                      fontWeight: 800,
+                      cursor: "pointer",
+                    }}
+                  >
+                    ⚡ Guardar y usar -{diffMins} min como predeterminado global
+                  </button>
+                )}
+
+                {convocatoriaInputVal.trim() !== "" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const normalized = normalizeTimeInput(convocatoriaInputVal);
+                      const weekDatesWithEvents = microcicloDays
+                        .filter((d) =>
+                          d.dateStr === convocatoriaModalDay.dateStr ||
+                          filteredEventos.some((ev) => ev.fecha === d.dateStr)
+                        )
+                        .map((d) => d.dateStr);
+                      handleApplyConvocatoriaToWeek(weekDatesWithEvents, normalized);
+                      setConvocatoriaModalDay(null);
+                    }}
+                    style={{
+                      width: "100%",
+                      background: "#eff6ff",
+                      color: "#1e40af",
+                      border: "1px solid #bfdbfe",
+                      borderRadius: "8px",
+                      padding: "7px 12px",
+                      fontSize: "11px",
+                      fontWeight: 800,
+                      cursor: "pointer",
+                    }}
+                  >
+                    📅 Aplicar &quot;{normalizeTimeInput(convocatoriaInputVal)}&quot; a los días con sesión de esta semana
+                  </button>
+                )}
+              </div>
+
+              {/* ACCIONES SECUNDARIAS: AUTOMÁTICA / QUITAR */}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginTop: "12px", paddingTop: "10px", borderTop: "1px solid #e2e8f0" }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleSetCustomConvocatoria(convocatoriaModalDay.dateStr, "");
+                    setConvocatoriaModalDay(null);
+                  }}
+                  style={{
+                    background: "#f1f5f9",
+                    color: "#334155",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "6px",
+                    padding: "5px 10px",
+                    fontSize: "10.5px",
+                    fontWeight: 800,
+                    cursor: "pointer",
+                  }}
+                  title="Eliminar hora manual y volver al cálculo automático"
+                >
+                  ↺ Automática {convocatoriaModalDay.autoTime ? `(${convocatoriaModalDay.autoTime})` : ""}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleSetCustomConvocatoria(convocatoriaModalDay.dateStr, "__NONE__");
+                    setConvocatoriaModalDay(null);
+                  }}
+                  style={{
+                    background: "#fef2f2",
+                    color: "#dc2626",
+                    border: "1px solid #fecaca",
+                    borderRadius: "6px",
+                    padding: "5px 10px",
+                    fontSize: "10.5px",
+                    fontWeight: 800,
+                    cursor: "pointer",
+                  }}
+                  title="Ocultar convocatoria en este día"
+                >
+                  🚫 Quitar de este día
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      })()}
     </div>
   );
 }

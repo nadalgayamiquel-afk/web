@@ -5562,6 +5562,137 @@ export async function saveCampoSesionesServer(
 }
 
 // ═══════════════════════════════════════════════════════════════════
+// CALENDARIO (/eventos): HORAS DE CONVOCATORIA PERSISTENTES
+// ═══════════════════════════════════════════════════════════════════
+const CALENDARIO_CONVOCATORIAS_UUID = "00000000-0000-0000-0000-00000000000c";
+
+export interface CalendarioConvocatoriasConfigServer {
+  customConvocatorias: Record<string, string>;
+  showConvocatoriaRow?: boolean;
+  convocatoriaOffsetMins?: number;
+  defaultConvocatoriaTime?: string;
+  updatedAt?: string;
+}
+
+export async function getCalendarioConvocatoriasServer(): Promise<CalendarioConvocatoriasConfigServer | null> {
+  try {
+    const supabase = getServerSupabase();
+    // 1. Supabase db_testing
+    const { data: dbRow } = await supabase
+      .from("db_testing")
+      .select("data")
+      .eq("id", CALENDARIO_CONVOCATORIAS_UUID)
+      .eq("test_type_id", "calendario_convocatorias")
+      .maybeSingle();
+
+    if (dbRow?.data && typeof dbRow.data === "object") {
+      const d = dbRow.data as any;
+      if (d.customConvocatorias && typeof d.customConvocatorias === "object") {
+        return {
+          customConvocatorias: d.customConvocatorias,
+          showConvocatoriaRow: typeof d.showConvocatoriaRow === "boolean" ? d.showConvocatoriaRow : undefined,
+          convocatoriaOffsetMins: typeof d.convocatoriaOffsetMins === "number" ? d.convocatoriaOffsetMins : undefined,
+          defaultConvocatoriaTime: typeof d.defaultConvocatoriaTime === "string" ? d.defaultConvocatoriaTime : undefined,
+          updatedAt: d.updatedAt,
+        };
+      }
+    }
+
+    // 2. configuracion_club
+    const { data: clubRow } = await supabase
+      .from("configuracion_club")
+      .select("config_json")
+      .eq("id", "default")
+      .maybeSingle();
+
+    const clubConv = clubRow?.config_json?.calendarioConvocatorias;
+    if (clubConv && typeof clubConv === "object" && clubConv.customConvocatorias) {
+      return {
+        customConvocatorias: clubConv.customConvocatorias,
+        showConvocatoriaRow: typeof clubConv.showConvocatoriaRow === "boolean" ? clubConv.showConvocatoriaRow : undefined,
+        convocatoriaOffsetMins: typeof clubConv.convocatoriaOffsetMins === "number" ? clubConv.convocatoriaOffsetMins : undefined,
+        defaultConvocatoriaTime: typeof clubConv.defaultConvocatoriaTime === "string" ? clubConv.defaultConvocatoriaTime : undefined,
+        updatedAt: clubConv.updatedAt,
+      };
+    }
+
+    // 3. Archivo JSON local
+    const path = require("path");
+    const filePath = path.join(process.cwd(), "public", "calendario_convocatorias.json");
+    if (fs.existsSync(filePath)) {
+      const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+      if (parsed?.customConvocatorias && typeof parsed.customConvocatorias === "object") {
+        return parsed;
+      }
+    }
+  } catch (e) {
+    console.error("Error al obtener convocatorias de calendario del servidor:", e);
+  }
+  return null;
+}
+
+export async function saveCalendarioConvocatoriasServer(
+  config: CalendarioConvocatoriasConfigServer
+): Promise<{ success: boolean }> {
+  try {
+    const payload: CalendarioConvocatoriasConfigServer = {
+      customConvocatorias:
+        config?.customConvocatorias && typeof config.customConvocatorias === "object"
+          ? config.customConvocatorias
+          : {},
+      showConvocatoriaRow: config?.showConvocatoriaRow,
+      convocatoriaOffsetMins: config?.convocatoriaOffsetMins,
+      defaultConvocatoriaTime: config?.defaultConvocatoriaTime,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const supabase = getServerSupabase();
+    // 1. Supabase db_testing
+    await supabase.from("db_testing").upsert({
+      id: CALENDARIO_CONVOCATORIAS_UUID,
+      name: "Horas de Convocatoria Calendario",
+      test_type_id: "calendario_convocatorias",
+      structure: "CONFIG",
+      data: payload,
+    });
+
+    // 2. configuracion_club
+    try {
+      const { data: clubRow } = await supabase
+        .from("configuracion_club")
+        .select("config_json")
+        .eq("id", "default")
+        .maybeSingle();
+
+      const existingConfig = clubRow?.config_json || {};
+      await supabase.from("configuracion_club").upsert(
+        {
+          id: "default",
+          config_json: {
+            ...existingConfig,
+            calendarioConvocatorias: payload,
+          },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+    } catch (e) {}
+
+    // 3. Archivo local JSON
+    try {
+      const path = require("path");
+      const filePath = path.join(process.cwd(), "public", "calendario_convocatorias.json");
+      fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), "utf8");
+    } catch (e) {}
+
+    return { success: true };
+  } catch (e) {
+    console.error("Error al guardar convocatorias de calendario en servidor:", e);
+    return { success: false };
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
 // MULTAS: CONFIGURACIÓN, BAREMOS Y REGISTRO OFICIAL
 // ═══════════════════════════════════════════════════════════════════
 const MULTAS_CONFIG_UUID = "00000000-0000-0000-0000-000000000005";
