@@ -1916,8 +1916,15 @@ export async function getSesionesDiaRange(desde?: string, hasta?: string, equipo
     data = filtered;
   }
 
+  // Cargar resultados oficiales persistentes de Supabase para inyectarlos en Planificación y BBDD
+  let matchResultsMap: Record<string, string> = {};
+  try {
+    matchResultsMap = await getMatchResultsServer();
+  } catch (e) {}
+
   const normalized = (data || []).map((row: any) => {
     const mainEv = row.evento_am ?? row.evento_principal ?? row.evento ?? (row.rival ? "P" : null);
+    const savedRes = (row.fecha ? matchResultsMap[row.fecha] : "") || (row.id ? matchResultsMap[row.id] : "") || row.resultado_partido || "";
 
     return {
       ...row,
@@ -1925,7 +1932,8 @@ export async function getSesionesDiaRange(desde?: string, hasta?: string, equipo
       carga: row.carga ?? null,
       volumen: row.volumen ?? null,
       intensidad: row.intensidad ?? null,
-      resultado_partido: row.resultado_partido ?? "",
+      resultado_partido: savedRes,
+      resultado: savedRes,
       evento: mainEv,
       evento_principal: mainEv,
       evento_am: row.evento_am ?? mainEv,
@@ -2124,6 +2132,21 @@ export async function saveFullPlanificacionBBDD(sessionsPayload: any[], comments
       console.error("Error al guardar planificación completa en Supabase (sesiones_dia):", error.message);
     }
   }
+
+  // Persistir resultados de partidos enviados desde Planificación
+  try {
+    const resultsFromSessions: Record<string, string> = {};
+    (sessionsPayload || []).forEach((s: any) => {
+      if (!s?.fecha) return;
+      const resVal = s.resultado_partido ?? s.resultado;
+      if (resVal !== undefined && resVal !== null && String(resVal).trim() !== "") {
+        resultsFromSessions[s.fecha] = String(resVal).trim();
+      }
+    });
+    if (Object.keys(resultsFromSessions).length > 0) {
+      await saveMatchResultsServer(resultsFromSessions);
+    }
+  } catch (e) {}
 
   // 1. Construir un mapa base de fecha/id a UUID real con las filas que ya conocemos
   const fechaToUuidMap = new Map<string, string>();
@@ -2968,14 +2991,14 @@ export async function saveEventDetailBBDD(params: {
     }
     if (params.teamComment && params.teamComment.trim()) {
       sessionUpdates.comentario_microciclo = params.teamComment.trim();
-      sessionUpdates.comentario_tecnico = params.teamComment.trim();
     } else if (params.block.comentario && params.block.comentario.trim()) {
       sessionUpdates.comentario_microciclo = params.block.comentario.trim();
     }
     // Preservar rival, no sobreescribir con lugar/estadio
 
     if (Object.keys(sessionUpdates).length > 0) {
-      await supabase.from("sesiones_dia").update(sessionUpdates).eq("id", sessionId);
+      const { error: sesUpdErr } = await supabase.from("sesiones_dia").update(sessionUpdates).eq("id", sessionId);
+      if (sesUpdErr) console.error("Error updating sesiones_dia in saveEventDetailBBDD:", sesUpdErr.message);
     }
 
     // 3. Upsert en sesiones_dia_bloques
@@ -2995,19 +3018,64 @@ export async function saveEventDetailBBDD(params: {
     };
     await supabase.from("sesiones_dia_bloques").upsert([blockRow], { onConflict: "day_id,slot" });
 
-    // 4. Upsert en minutos_jugador_evento
+    // 4. Upsert en minutos_jugador_evento (+ sincronización con partidos_minutos_manuales si es partido)
     if (params.minutes && params.minutes.length > 0) {
-      const minRows = params.minutes.map((m) => {
+      const tipoUp = String(tipo || "").trim().toUpperCase();
+      const isMatchEvent =
+        ["PA", "PL", "PV", "PAL", "PAV", "PAAM", "PARTIDO"].includes(tipoUp) ||
+        tipoUp.startsWith("PA") ||
+        tipoUp.includes("PARTIDO");
+
+      const minRowsMap = new Map<string, any>();
+      const manualMatchEntries: Record<string, { minutos: number; titularidad?: string }> = {};
+
+      params.minutes.forEach((m) => {
         const dur = Number((m as any).minutos ?? m.duracion ?? 0);
-        return {
-          jugador_id: String(m.jugador_id),
+        const jId = String(m.jugador_id);
+        const evId = String(m.evento_id || tipo || "Pa");
+        const tit = m.titularidad || (dur > 45 ? "T" : dur > 0 ? "S" : "");
+
+        minRowsMap.set(`${jId}|${fecha}|${evId}`, {
+          jugador_id: jId,
           fecha: fecha,
-          evento_id: String(m.evento_id || tipo || "Pa"),
+          evento_id: evId,
           minutos: dur,
           realiza: dur > 0,
-        };
+          manual: true,
+        });
+
+        if (isMatchEvent) {
+          minRowsMap.set(`${jId}|${fecha}|Pa`, {
+            jugador_id: jId,
+            fecha: fecha,
+            evento_id: "Pa",
+            minutos: dur,
+            realiza: dur > 0,
+            manual: true,
+          });
+          minRowsMap.set(`${jId}|${fecha}|partido`, {
+            jugador_id: jId,
+            fecha: fecha,
+            evento_id: "partido",
+            minutos: dur,
+            realiza: dur > 0,
+            manual: true,
+          });
+          manualMatchEntries[`${jId}_${fecha}`] = { minutos: dur, titularidad: tit };
+        }
       });
-      await supabase.from("minutos_jugador_evento").upsert(minRows, { onConflict: "jugador_id,fecha,evento_id" });
+
+      const minRows = Array.from(minRowsMap.values());
+      const { error: minUpdErr } = await supabase
+        .from("minutos_jugador_evento")
+        .upsert(minRows, { onConflict: "jugador_id,fecha,evento_id" });
+      if (minUpdErr) {
+        console.error("Error upsert minutos_jugador_evento in saveEventDetailBBDD:", minUpdErr.message);
+      }
+
+      if (isMatchEvent && Object.keys(manualMatchEntries).length > 0) {
+        await savePartidosMinutosManualesServer(manualMatchEntries);
+      }
     }
 
     // 5. Actualizar o insertar estado_diario_jugador para cada jugador
@@ -3537,17 +3605,19 @@ export async function getFullExcelBBDDRows(equipoParamIn?: string) {
       }
     }
 
-    const [sesionesRes, jugadoresRes, minutosRes, bloquesRes] = await Promise.all([
+    const [sesionesRes, jugadoresRes, rawMinutosFetched, rawBloquesFetched, matchResultsMap, manualMinutesMap] = await Promise.all([
       sesQuery,
       jugQuery,
-      supabase.from("minutos_jugador_evento").select("*"),
-      supabase.from("sesiones_dia_bloques").select("*"),
+      fetchAllTableRows(supabase, "minutos_jugador_evento", (q) => q.gte("fecha", "2026-10-01")),
+      fetchAllTableRows(supabase, "sesiones_dia_bloques", (q) => q.gte("fecha", "2026-10-01")),
+      getMatchResultsServer(),
+      getPartidosMinutosManualesServer(),
     ]);
 
     const sesionesRaw = (sesionesRes.data && sesionesRes.data.length > 0) ? sesionesRes.data : getMasterBackupTable("sesiones_dia");
     const jugadores = (jugadoresRes.data && jugadoresRes.data.length > 0) ? jugadoresRes.data : getMasterBackupTable("jugadores");
-    const rawMinutos = (minutosRes.data && minutosRes.data.length > 0) ? minutosRes.data : getMasterBackupTable("minutos_jugador_evento");
-    const rawBloques = (bloquesRes.data && bloquesRes.data.length > 0) ? bloquesRes.data : getMasterBackupTable("sesiones_dia_bloques");
+    const rawMinutos = (rawMinutosFetched && rawMinutosFetched.length > 0) ? rawMinutosFetched : getMasterBackupTable("minutos_jugador_evento");
+    const rawBloques = (rawBloquesFetched && rawBloquesFetched.length > 0) ? rawBloquesFetched : getMasterBackupTable("sesiones_dia_bloques");
 
     const jugIds = (jugadores || []).map((j: any) => j.id).filter(Boolean);
     const rawEstados: any[] = [];
@@ -3579,8 +3649,22 @@ export async function getFullExcelBBDDRows(equipoParamIn?: string) {
     });
 
     const minutosMap = new Map();
-    rawMinutos.forEach(m => {
-      minutosMap.set(`${m.jugador_id}_${m.fecha}`, m);
+    rawMinutos.forEach((m: any) => {
+      const k = `${m.jugador_id}_${m.fecha}`;
+      const existing = minutosMap.get(k);
+      if (!existing || m.manual || (Number(existing.minutos ?? 0) === 0 && Number(m.minutos ?? 0) > 0)) {
+        minutosMap.set(k, m);
+      }
+    });
+    Object.entries(manualMinutesMap || {}).forEach(([k, val]: [string, any]) => {
+      if (!val) return;
+      minutosMap.set(k, {
+        minutos: Number(val.minutos ?? 0),
+        duracion: Number(val.minutos ?? 0),
+        realiza: Number(val.minutos ?? 0) > 0,
+        titularidad: val.titularidad || "",
+        manual: true,
+      });
     });
 
     const bloquesByDay = new Map<string, any[]>();
@@ -3607,6 +3691,7 @@ export async function getFullExcelBBDDRows(equipoParamIn?: string) {
         }
       ];
 
+      const savedResultado = (s.fecha ? matchResultsMap?.[s.fecha] : "") || (s.id ? matchResultsMap?.[s.id] : "") || s.resultado_partido || "";
       const hasSessionData = Boolean(s.rival || s.carga || s.comentario_microciclo || (eventSlots.length > 0 && eventSlots[0].tipo));
       if (hasSessionData) {
         eventSlots.forEach((blk: any, idx: number) => {
@@ -3623,7 +3708,7 @@ export async function getFullExcelBBDDRows(equipoParamIn?: string) {
             semana: s.semana ?? "",
             md: s.md || "",
             rival: s.rival || "",
-            resultado: "",
+            resultado: savedResultado,
             evento_principal: s.evento_am || s.evento_principal || blk.tipo || "",
             carga: s.carga || "",
             volumen: s.volumen || "",
@@ -3668,6 +3753,18 @@ export async function getFullExcelBBDDRows(equipoParamIn?: string) {
             if (!match && eventSlots.length > 1) return;
           }
 
+          const resolvedDur =
+            m && m.minutos !== undefined && m.minutos !== null
+              ? m.minutos
+              : e && e.minutos !== undefined && e.minutos !== null
+              ? e.minutos
+              : e?.duracion_evento ?? blk.duracion ?? "";
+
+          const resolvedTit =
+            m?.titularidad ||
+            e?.titularidad ||
+            (typeof resolvedDur === "number" && resolvedDur > 45 ? "T" : typeof resolvedDur === "number" && resolvedDur > 0 ? "S" : "");
+
           rows.push({
             id: `${p.id}_${s.fecha || s.id}_ev${evNum}`,
             sesion_dia_id: s.id,
@@ -3679,7 +3776,7 @@ export async function getFullExcelBBDDRows(equipoParamIn?: string) {
             semana: s.semana ?? "",
             md: s.md || "",
             rival: s.rival || "",
-            resultado: "",
+            resultado: savedResultado,
             evento_principal: s.evento_am || s.evento_principal || blk.tipo || "",
             carga: s.carga || "",
             volumen: s.volumen || "",
@@ -3689,13 +3786,13 @@ export async function getFullExcelBBDDRows(equipoParamIn?: string) {
             tipo_de_evento: blk.tipo || s.evento_am || (e?.evento_asignado || ""),
             hora_evento: blk.hora || "",
             lugar_evento: blk.lugar || "",
-            duracion_evento: m?.duracion || m?.minutos || e?.duracion_evento || blk.duracion || "",
+            duracion_evento: resolvedDur,
             orientacion_evento: blk.orientacion || "",
             carga_evento: blk.carga || s.carga || "",
             comentario_general_evento: blk.comentario || "",
             num_jugadores_evento: blk.num_jugadores || null,
-            realiza_evento: e?.realiza_evento || m?.realiza || (e?.disponibilidad === "D" || !e?.disponibilidad ? "SI" : "NO"),
-            titularidad: e?.titularidad || "",
+            realiza_evento: e?.realiza_evento || (m ? (m.realiza ? "SI" : "NO") : (e?.disponibilidad === "D" || !e?.disponibilidad ? "SI" : "NO")),
+            titularidad: resolvedTit,
             objetivo: e?.objetivo || "",
             comentario_wellness: e?.comentario_wellness || "",
             comentario_fisioterapia: e?.comentario_fisioterapia || e?.comentario_lesiones || "",
@@ -4117,6 +4214,22 @@ export async function updateFullBBDDRow(id: string, fieldOrUpdates: any, value?:
       await supabase.from("sesiones_dia").update(sessionUpdates).eq("fecha", fecha);
     }
 
+    // Guardar resultado de partido en BBDD si se editó desde la tabla BBDD
+    if ((updates.resultado !== undefined || updates.resultado_partido !== undefined) && fecha) {
+      const resVal = String(updates.resultado ?? updates.resultado_partido ?? "").trim();
+      await saveMatchResultsServer({ [fecha]: resVal });
+    }
+
+    // Guardar minutos del jugador si se editó duracion_evento / minutos desde la tabla BBDD
+    if ((updates.duracion_evento !== undefined || updates.minutos !== undefined) && fecha && !id.startsWith("TEAM_")) {
+      const jugadorId = id.split(`_${fecha}`)[0];
+      const num = parseInt(String(updates.duracion_evento ?? updates.minutos ?? ""), 10);
+      if (jugadorId && !isNaN(num) && num >= 0) {
+        const tit = updates.titularidad || (num > 45 ? "T" : num > 0 ? "S" : "");
+        await saveReportePartidosPlayerMinute(jugadorId, fecha, num, tit);
+      }
+    }
+
     return { success: true };
   } catch (err: any) {
     console.error("Error en updateFullBBDDRow:", err);
@@ -4187,24 +4300,60 @@ export async function saveMinutosJugadorEvento(minutoRows: any[]) {
   if (!minutoRows || minutoRows.length === 0) return { success: true };
   const supabase = getServerSupabase();
 
-  // 1. Guardar en minutos_jugador_evento con columnas limpias
-  const minRowsToSave = minutoRows.map((r) => {
+  // 1. Guardar en minutos_jugador_evento con columnas limpias (+ alias Pa y partido para que el Report Partidos los recoja siempre)
+  const minRowsMap = new Map<string, any>();
+  const manualMatchEntries: Record<string, { minutos: number; titularidad?: string }> = {};
+
+  minutoRows.forEach((r) => {
     const dur = Number(r.minutos ?? r.duracion ?? 0);
-    return {
-      jugador_id: String(r.jugador_id),
-      fecha: String(r.fecha),
-      evento_id: String(r.evento_id || "Pa"),
+    const jId = String(r.jugador_id);
+    const f = String(r.fecha);
+    const evId = String(r.evento_id || "Pa");
+    const realiza = r.realiza !== undefined ? Boolean(r.realiza) : dur > 0;
+    const tit = r.titularidad || (dur > 45 ? "T" : dur > 0 ? "S" : "");
+
+    minRowsMap.set(`${jId}|${f}|${evId}`, {
+      jugador_id: jId,
+      fecha: f,
+      evento_id: evId,
       minutos: dur,
-      realiza: r.realiza !== undefined ? Boolean(r.realiza) : dur > 0,
-    };
+      realiza,
+      manual: true,
+    });
+    minRowsMap.set(`${jId}|${f}|Pa`, {
+      jugador_id: jId,
+      fecha: f,
+      evento_id: "Pa",
+      minutos: dur,
+      realiza,
+      manual: true,
+    });
+    minRowsMap.set(`${jId}|${f}|partido`, {
+      jugador_id: jId,
+      fecha: f,
+      evento_id: "partido",
+      minutos: dur,
+      realiza,
+      manual: true,
+    });
+    manualMatchEntries[`${jId}_${f}`] = { minutos: dur, titularidad: tit };
   });
 
-  const { error: minErr } = await supabase
-    .from("minutos_jugador_evento")
-    .upsert(minRowsToSave, { onConflict: "jugador_id, fecha, evento_id" });
+  const minRowsToSave = Array.from(minRowsMap.values());
 
-  if (minErr) {
-    console.error("Error saveMinutosJugadorEvento en minutos_jugador_evento:", minErr.message);
+  for (let i = 0; i < minRowsToSave.length; i += 200) {
+    const chunk = minRowsToSave.slice(i, i + 200);
+    const { error: minErr } = await supabase
+      .from("minutos_jugador_evento")
+      .upsert(chunk, { onConflict: "jugador_id, fecha, evento_id" });
+    if (minErr) {
+      console.error("Error saveMinutosJugadorEvento en minutos_jugador_evento:", minErr.message);
+    }
+  }
+
+  // Persistir respaldo autoritativo en partidos_minutos_manuales
+  if (Object.keys(manualMatchEntries).length > 0) {
+    await savePartidosMinutosManualesServer(manualMatchEntries);
   }
 
   // 2. Sincronizar en estado_diario_jugador (duracion_evento, minutos, etc.)
@@ -4664,22 +4813,26 @@ export async function getReportePartidosData(equipo?: string): Promise<any> {
 
     const estadosWithFecha = (estados || []).map((e: any) => {
       const fecha = sesionIdToFecha.get(e.sesion_dia_id) || e.fecha;
-      if (e.jugador_id && fecha && fecha !== "2026-11-29") {
-        const dur = Number(e.minutos ?? e.duracion_evento ?? 0);
-        const tit = e.titularidad || (dur > 45 ? "T" : (dur > 0 ? "S" : undefined));
-        const k = `${e.jugador_id}_${fecha}`;
-        if (!minutosMap[k]) {
-          minutosMap[k] = { minutos: dur, duracion: dur, realiza: dur > 0, titularidad: tit };
-        } else if (tit && !minutosMap[k].manual) {
-          minutosMap[k].titularidad = tit;
-        }
-        if (minutosMap[`${k}_Pa`]) {
-          if (tit && !minutosMap[`${k}_Pa`].manual) minutosMap[`${k}_Pa`].titularidad = tit;
-        } else {
-          minutosMap[`${k}_Pa`] = { minutos: dur, duracion: dur, realiza: dur > 0, titularidad: tit };
-        }
-        if (e.sesion_dia_id && !minutosMap[`${e.jugador_id}_${e.sesion_dia_id}`]?.manual) {
-          minutosMap[`${e.jugador_id}_${e.sesion_dia_id}`] = { minutos: dur, titularidad: tit };
+      const rawEstMin = e.minutos ?? e.duracion_evento;
+      const hasExplicitEstadoMin = rawEstMin !== null && rawEstMin !== undefined && rawEstMin !== "";
+      if (e.jugador_id && fecha && fecha !== "2026-11-29" && hasExplicitEstadoMin) {
+        const dur = Number(rawEstMin);
+        if (!isNaN(dur)) {
+          const tit = e.titularidad || (dur > 45 ? "T" : (dur > 0 ? "S" : undefined));
+          const k = `${e.jugador_id}_${fecha}`;
+          if (!minutosMap[k]) {
+            minutosMap[k] = { minutos: dur, duracion: dur, realiza: dur > 0, titularidad: tit };
+          } else if (tit && !minutosMap[k].manual) {
+            minutosMap[k].titularidad = tit;
+          }
+          if (minutosMap[`${k}_Pa`]) {
+            if (tit && !minutosMap[`${k}_Pa`].manual) minutosMap[`${k}_Pa`].titularidad = tit;
+          } else {
+            minutosMap[`${k}_Pa`] = { minutos: dur, duracion: dur, realiza: dur > 0, titularidad: tit };
+          }
+          if (e.sesion_dia_id && !minutosMap[`${e.jugador_id}_${e.sesion_dia_id}`]?.manual) {
+            minutosMap[`${e.jugador_id}_${e.sesion_dia_id}`] = { minutos: dur, titularidad: tit };
+          }
         }
       }
       return { ...e, fecha };

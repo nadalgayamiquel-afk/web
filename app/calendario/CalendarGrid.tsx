@@ -2,7 +2,7 @@
 
 import { pruneStaleFutureLocalStorage } from "@/app/lib/cleanStorage";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { updateSesionDia, batchUpdateSesionesDia, saveFullPlanificacionBBDD, updateEstadoDiarioJugador, fetchLiveWellnessSheet, updateFullBBDDRow, addLesion, saveLesionesDataServer, forceBackupSyncDataLocal, getEventosBloquesBBDD, saveClubConfig, upsertSingleRivalBBDD, getRivalesBBDD, saveSingleBloqueBBDD, getPlayerEventsBBDD, updatePlayerEventAssignmentBBDD, savePlayerEventAssignments, savePlayerCommentBBDD, deletePlayerCommentBBDD, syncWellnessCommentsBatchBBDD, saveTiposEventoConfig } from "../actions";
+import { updateSesionDia, batchUpdateSesionesDia, saveFullPlanificacionBBDD, updateEstadoDiarioJugador, fetchLiveWellnessSheet, updateFullBBDDRow, addLesion, saveLesionesDataServer, forceBackupSyncDataLocal, getEventosBloquesBBDD, saveClubConfig, upsertSingleRivalBBDD, getRivalesBBDD, saveSingleBloqueBBDD, getPlayerEventsBBDD, updatePlayerEventAssignmentBBDD, savePlayerEventAssignments, savePlayerCommentBBDD, deletePlayerCommentBBDD, syncWellnessCommentsBatchBBDD, saveTiposEventoConfig, saveMatchResultsServer } from "../actions";
 import { getDisponibilidadInfo, CODIGOS_MANUALES, normalizeDisponibilidadCodigo } from "@/app/lib/disponibilidad";
 import LesionControlModal, { LesionFormData } from "./LesionControlModal";
 import { findRivalEscudoUrl, getStoredRivales, saveStoredRivales, RivalConfig, syncRivalesFromBBDD } from "@/app/lib/rivales";
@@ -4349,6 +4349,37 @@ export function CalendarGrid({
               setLastSavedTime(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
             } catch (e: any) {
               console.error("Error guardando rival/evento en BBDD:", e.message);
+            }
+          }, 400));
+        }
+      } else if (fieldKey === "resultado_partido") {
+        const changedDay = recalculated.find((d) => d.id === dayId);
+        if (changedDay && changedDay.fecha) {
+          const cleanRes = String(value ?? "").trim();
+          if (typeof window !== "undefined") {
+            try {
+              const rawMap = localStorage.getItem("match_results_map_v1") || "{}";
+              const map = JSON.parse(rawMap);
+              if (cleanRes) {
+                map[changedDay.fecha] = cleanRes;
+                map[dayId] = cleanRes;
+              } else {
+                delete map[changedDay.fecha];
+                delete map[dayId];
+              }
+              localStorage.setItem("match_results_map_v1", JSON.stringify(map));
+              window.dispatchEvent(new Event("storage"));
+            } catch (e) {}
+          }
+          const existingTimer = daySaveDebounceRef.current.get(`res_${dayId}`);
+          if (existingTimer) clearTimeout(existingTimer);
+          daySaveDebounceRef.current.set(`res_${dayId}`, setTimeout(async () => {
+            try {
+              await saveMatchResultsServer({ [changedDay.fecha]: cleanRes });
+              setHasUnsavedChanges(false);
+              setLastSavedTime(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+            } catch (err: any) {
+              console.error("Error guardando resultado_partido en BBDD:", err?.message || err);
             }
           }, 400));
         }

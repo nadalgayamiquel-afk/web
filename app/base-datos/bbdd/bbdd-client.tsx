@@ -474,7 +474,12 @@ export function BBDDTableClient({ initialRows, players }: Props) {
               semana: planifDay.semana ?? null,
               md: planifDay.md || "",
               rival: planifDay.rival || "",
-              resultado: planifDay.resultado_partido || "",
+              resultado: (() => {
+                try {
+                  const rm = JSON.parse(localStorage.getItem("match_results_map_v1") || "{}");
+                  return rm[fechaStr] || rm[planifDay.id] || planifDay.resultado_partido || "";
+                } catch { return planifDay.resultado_partido || ""; }
+              })(),
               evento_principal: planifDay.evento_am || planifDay.evento || (block.tipo === "PA" ? "PAL" : (block.tipo || "")),
               carga: planifDay.carga ? String(planifDay.carga) : (block.carga || ""),
               volumen: planifDay.volumen ? String(planifDay.volumen) : "",
@@ -631,7 +636,12 @@ export function BBDDTableClient({ initialRows, players }: Props) {
                   semana: planifDay.semana ?? null,
                   md: planifDay.md || "",
                   rival: planifDay.rival || "",
-                  resultado: planifDay.resultado_partido || "",
+                  resultado: (() => {
+                try {
+                  const rm = JSON.parse(localStorage.getItem("match_results_map_v1") || "{}");
+                  return rm[fechaStr] || rm[planifDay.id] || planifDay.resultado_partido || "";
+                } catch { return planifDay.resultado_partido || ""; }
+              })(),
                   evento_principal: planifDay.evento_am || planifDay.evento || block.tipo || "",
                   carga: planifDay.carga ? String(planifDay.carga) : (block.carga || ""),
                   volumen: volumenSesionGlobal,

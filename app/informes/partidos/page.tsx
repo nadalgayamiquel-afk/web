@@ -1173,9 +1173,10 @@ export default function ReportPartidosPage() {
     const tieneAsignacionPa = jugadorTieneAsignadoEvento(jugador, fechaStr, "Pa");
     if (!tieneAsignacionPa) return 0;
 
-    // ── GPS como fallback ──
+    // ── GPS como fallback (limitado a la duración reglamentaria del partido, ej. 90 min) ──
     const dayGps = gpsByDate.get(fechaStr) || (sId ? gpsByDate.get(sId) : null);
     if (dayGps && dayGps.length > 0) {
+      const maxMatchMin = getMinutosSesion(sesion) || 90;
       for (const g of dayGps) {
         const rawJid = String(g.jugador_id || g.jugador || "");
         if (isPlayerMatch(rawJid, jugador)) {
@@ -1183,7 +1184,7 @@ export default function ReportPartidosPage() {
           if (met && typeof met === "object") {
             const durVal = met["Duration(min)"] ?? met["Volume(min)"] ?? met["Duration"] ?? met["time"] ?? met["Time (min)"] ?? met["duracion_min"] ?? met["minutos"];
             const parsedDur = typeof durVal === "number" ? durVal : parseFloat(durVal);
-            if (!isNaN(parsedDur) && parsedDur > 0) return Math.round(parsedDur);
+            if (!isNaN(parsedDur) && parsedDur > 0) return Math.min(maxMatchMin, Math.round(parsedDur));
           }
         }
       }
@@ -1828,10 +1829,16 @@ export default function ReportPartidosPage() {
 
   const [isMigrating, setIsMigrating] = useState(false);
   const handleMigrateToSupabase = async () => {
-    if (!confirm("¿Seguro que quieres subir todos los minutos calculados en este informe a Supabase?")) return;
+    if (!confirm("¿Seguro que quieres subir todos los minutos y resultados de este informe a Supabase?")) return;
     try {
       setIsMigrating(true);
-      const rowsToUpload = [];
+      const rowsToUpload: Array<{ jugador_id: string; fecha: string; evento_id: string; minutos: number; duracion: number; titularidad?: string }> = [];
+      const resultsToUpload: Record<string, string> = {};
+      for (const p of partidosFiltrados) {
+        if (p.resultado && p.resultado.trim()) {
+          resultsToUpload[p.fecha] = p.resultado.trim();
+        }
+      }
       for (const jugador of activePlayers) {
         if (jugador.id === "TEAM") continue;
         for (const p of partidosFiltrados) {
@@ -1841,17 +1848,24 @@ export default function ReportPartidosPage() {
              rowsToUpload.push({
                jugador_id: jugador.id,
                fecha: p.fecha,
-               evento_id: p.id,
+               evento_id: "Pa",
                minutos: minutos,
-               duracion: minutos
+               duracion: minutos,
+               titularidad: minutos > 45 ? "T" : minutos > 0 ? "S" : "",
              });
           }
         }
       }
       
-      console.log("Subiendo a Supabase:", rowsToUpload);
-      await cleanEmptySessions(); await saveMinutosJugadorEvento(rowsToUpload);
-      alert("¡Migración completada con éxito! Todos los minutos están ahora en Supabase.");
+      await cleanEmptySessions();
+      await saveMinutosJugadorEvento(rowsToUpload);
+      await saveReportePartidosBulk({
+        results: resultsToUpload,
+        minutes: rowsToUpload.map((r) => ({ jugador_id: r.jugador_id, fecha: r.fecha, minutos: r.minutos, titularidad: r.titularidad })),
+      });
+      setSaveDbStatus(`✓ Subidos ${rowsToUpload.length} registros de minutos y ${Object.keys(resultsToUpload).length} resultados a BBDD`);
+      setTimeout(() => setSaveDbStatus(null), 4500);
+      alert(`¡Guardado completado con éxito! Se subieron ${rowsToUpload.length} registros de minutos y ${Object.keys(resultsToUpload).length} resultados a Supabase.`);
     } catch(err) {
       alert("Error al migrar: " + err);
     } finally {
