@@ -34,6 +34,58 @@ export function safeSetItem(key: string, value: string): boolean {
  * reaparezcan en el cliente tras haber sido purgados de Supabase.
  */
 export function pruneStaleFutureLocalStorage(_cutoffDate = "2099-12-31") {
-  // Desactivado: se conserva toda la información real posterior al 12 de octubre.
-  return;
+  if (typeof window === "undefined") return;
+  try {
+    // Limpieza única del partido cancelado del 29/11/2026 en cachés de localStorage
+    const flagKey = "purged_cancelled_match_2026_11_29_v1";
+    if (localStorage.getItem(flagKey)) return;
+
+    ["planificacion_days_v5", "planificacion_days_v4", "planificacion_days_v3", "planificacion_days_v2", "planificacion_days_v1"].forEach((k) => {
+      const raw = localStorage.getItem(k);
+      if (!raw || !raw.includes("2026-11-29")) return;
+      try {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          const cleaned = arr.map((d: any) =>
+            d?.fecha === "2026-11-29"
+              ? { ...d, rival: "", evento: "", evento_am: "", evento_pm: "", evento_1: "", md: "+1 MD", resultado: "", resultado_partido: "" }
+              : d
+          );
+          localStorage.setItem(k, JSON.stringify(cleaned));
+        }
+      } catch (e) {}
+    });
+
+    ["eventos_bloques_map_v5", "eventos_bloques_map_v1"].forEach((k) => {
+      const raw = localStorage.getItem(k);
+      if (!raw || !raw.includes("2026-11-29")) return;
+      try {
+        const obj = JSON.parse(raw);
+        if (obj && typeof obj === "object") {
+          Object.keys(obj).forEach((bk) => {
+            if (bk.includes("2026-11-29") || obj[bk]?.fecha === "2026-11-29") {
+              delete obj[bk];
+            }
+          });
+          localStorage.setItem(k, JSON.stringify(obj));
+        }
+      } catch (e) {}
+    });
+
+    ["rival_evento_map_v1", "match_results_map_v1", "player_event_minutes_map_v1", "minutos_por_jugador_v1"].forEach((k) => {
+      const raw = localStorage.getItem(k);
+      if (!raw || !raw.includes("2026-11-29")) return;
+      try {
+        const obj = JSON.parse(raw);
+        if (obj && typeof obj === "object") {
+          Object.keys(obj).forEach((ok) => {
+            if (ok.includes("2026-11-29")) delete obj[ok];
+          });
+          localStorage.setItem(k, JSON.stringify(obj));
+        }
+      } catch (e) {}
+    });
+
+    localStorage.setItem(flagKey, "1");
+  } catch (e) {}
 }

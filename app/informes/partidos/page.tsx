@@ -5,7 +5,7 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useReportClubInfo } from "@/app/lib/useReportClubInfo";
 import { useClubConfig } from "@/app/lib/useClubConfig";
 import Link from "next/link";
-import { getReportePartidosData, saveReportePartidosPlayerMinute, saveMinutosJugadorEvento, cleanEmptySessions } from "@/app/actions";
+import { getReportePartidosData, saveReportePartidosPlayerMinute, saveMinutosJugadorEvento, cleanEmptySessions, saveMatchResultsServer, saveReportePartidosBulk } from "@/app/actions";
 import { findRivalEscudoUrl, getStoredRivales, RivalConfig, normalizeTeamName } from "@/app/lib/rivales";
 
 // Interfaces
@@ -338,6 +338,8 @@ export default function ReportPartidosPage() {
   const [showPlayerPicker, setShowPlayerPicker] = useState<boolean>(false);
   const [playerSearchText, setPlayerSearchText] = useState<string>("");
   const [ordenFiltro, setOrdenFiltro] = useState<"posicion" | "minutos_desc" | "minutos_asc" | "default">("posicion");
+  const [saveDbStatus, setSaveDbStatus] = useState<string | null>(null);
+  const [isBulkSaving, setIsBulkSaving] = useState<boolean>(false);
   const [partidosExcluidos, setPartidosExcluidos] = useState<Set<string>>(new Set());
   const [reportComment, setReportComment] = useState<string>("");
 
@@ -417,47 +419,161 @@ export default function ReportPartidosPage() {
           if (s && s.fecha) sesionesMap.set(s.fecha, s);
         });
 
-        // Olvidar días, rivales y bloques previos al 01/10/2026
-        localDaysList = (localDaysList || []).filter((d: any) => d && d.fecha && d.fecha >= "2026-10-01");
+        // Olvidar días, rivales y bloques previos al 01/10/2026 y eliminar el partido cancelado del 29/11/2026
+        const CANCELLED_MATCH_DATES = new Set(["2026-11-29"]);
+        localDaysList = (localDaysList || [])
+          .filter((d: any) => d && d.fecha && d.fecha >= "2026-10-01")
+          .map((d: any) =>
+            CANCELLED_MATCH_DATES.has(d.fecha)
+              ? { ...d, rival: "", evento: "", evento_am: "", evento_pm: "", evento_1: "", md: "+1 MD", resultado: "", resultado_partido: "" }
+              : d
+          );
         Object.keys(localBloquesMap).forEach((k) => {
           const b = localBloquesMap[k];
           const f = b?.fecha || (k.includes("_slot_") ? k.split("_slot_")[0] : "");
-          if (f && f < "2026-10-01") delete localBloquesMap[k];
-        });
-        Object.keys(localRivalMap).forEach((k) => {
-          if (k < "2026-10-01") delete localRivalMap[k];
-        });
-        Object.keys(localMatchRes).forEach((k) => {
-          if (k < "2026-10-01") delete localMatchRes[k];
-        });
-
-        localDaysList.forEach((d: any) => {
-          if (d && d.fecha && d.fecha >= "2026-10-01") {
-            const existing = sesionesMap.get(d.fecha) as any;
-            sesionesMap.set(d.fecha, {
-              ...(existing || {}),
-              ...d,
-              id: existing?.id || d.id || `ses_${d.fecha}`,
-              fecha: d.fecha,
-              semana: d.semana ?? existing?.semana ?? null,
-              evento: d.evento || existing?.evento || "",
-              evento_am: d.evento_am || d.evento || d.evento_1 || existing?.evento_am || existing?.evento || "",
-              evento_pm: d.evento_pm || d.evento_2 || existing?.evento_pm || "",
-              duracion: d.duracion || existing?.duracion || 90,
-              rival: d.rival || existing?.rival || localRivalMap[d.fecha]?.rival || "",
-              resultado: localMatchRes[d.fecha] || localMatchRes[d.id] || d.resultado_partido || d.resultado || existing?.resultado_partido || existing?.resultado || ((d.comentario_microciclo || d.comentario || "").match(/\b(\d+)\s*[-:]\s*(\d+)\b/)?.[0]) || "",
-              resultado_partido: localMatchRes[d.fecha] || localMatchRes[d.id] || d.resultado_partido || existing?.resultado_partido || d.resultado || ((d.comentario_microciclo || d.comentario || "").match(/\b(\d+)\s*[-:]\s*(\d+)\b/)?.[0]) || "",
-              local_visitante: d.local_visitante || existing?.local_visitante || "",
-              md: d.md || existing?.md || "",
-            } as any);
+          if ((f && f < "2026-10-01") || (f && CANCELLED_MATCH_DATES.has(f)) || k.includes("2026-11-29")) {
+            delete localBloquesMap[k];
           }
         });
+        Object.keys(localRivalMap).forEach((k) => {
+          if (k < "2026-10-01" || CANCELLED_MATCH_DATES.has(k) || k.includes("2026-11-29")) delete localRivalMap[k];
+        });
+        Object.keys(localMatchRes).forEach((k) => {
+          if (k < "2026-10-01" || CANCELLED_MATCH_DATES.has(k) || k.includes("2026-11-29")) delete localMatchRes[k];
+        });
+        Object.keys(localMinutesMap).forEach((k) => {
+          if (k.includes("2026-11-29")) delete localMinutesMap[k];
+        });
+
+        // Limpiar el partido cancelado del 29/11 en localStorage para que no reaparezca
+        try {
+          ["planificacion_days_v5", "planificacion_days_v4", "planificacion_days_v3", "planificacion_days_v2", "planificacion_days_v1"].forEach((lsKey) => {
+            const raw = localStorage.getItem(lsKey);
+            if (!raw || !raw.includes("2026-11-29")) return;
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              const cleaned = parsed.map((d: any) =>
+                d?.fecha === "2026-11-29"
+                  ? { ...d, rival: "", evento: "", evento_am: "", evento_pm: "", evento_1: "", md: "+1 MD", resultado: "", resultado_partido: "" }
+                  : d
+              );
+              localStorage.setItem(lsKey, JSON.stringify(cleaned));
+            }
+          });
+          ["eventos_bloques_map_v5", "eventos_bloques_map_v1"].forEach((lsKey) => {
+            const raw = localStorage.getItem(lsKey);
+            if (!raw || !raw.includes("2026-11-29")) return;
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object") {
+              Object.keys(parsed).forEach((k) => {
+                if (k.includes("2026-11-29") || parsed[k]?.fecha === "2026-11-29") delete parsed[k];
+              });
+              localStorage.setItem(lsKey, JSON.stringify(parsed));
+            }
+          });
+          localStorage.setItem("rival_evento_map_v1", JSON.stringify(localRivalMap));
+        } catch (e) {}
+
+        // Fusionar resultados de Supabase (prioritario) + localStorage; si había resultados locales sin subir, subirlos a Supabase
+        const serverMatchResults: Record<string, string> = res?.matchResults || {};
+        const mergedMatchResults: Record<string, string> = { ...localMatchRes, ...serverMatchResults };
+        const missingOnServer: Record<string, string> = {};
+        Object.entries(localMatchRes).forEach(([k, v]) => {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(k) && v && v.trim() && !serverMatchResults[k] && !CANCELLED_MATCH_DATES.has(k)) {
+            missingOnServer[k] = v.trim();
+          }
+        });
+        if (Object.keys(missingOnServer).length > 0) {
+          saveMatchResultsServer(missingOnServer).catch(() => {});
+        }
+        try {
+          localStorage.setItem("match_results_map_v1", JSON.stringify(mergedMatchResults));
+        } catch (e) {}
+
+        // Supabase es autoritativo para sesiones existentes; localDaysList solo complementa fechas no presentes o campos extra
+        localDaysList.forEach((d: any) => {
+          if (d && d.fecha && d.fecha >= "2026-10-01" && !CANCELLED_MATCH_DATES.has(d.fecha)) {
+            const existing = sesionesMap.get(d.fecha) as any;
+            if (existing) {
+              const resVal =
+                mergedMatchResults[d.fecha] ||
+                mergedMatchResults[existing.id] ||
+                mergedMatchResults[d.id] ||
+                existing.resultado_partido ||
+                existing.resultado ||
+                d.resultado_partido ||
+                d.resultado ||
+                ((d.comentario_microciclo || d.comentario || "").match(/\b(\d+)\s*[-:]\s*(\d+)\b/)?.[0]) ||
+                "";
+              sesionesMap.set(d.fecha, {
+                ...existing,
+                resultado: resVal,
+                resultado_partido: resVal,
+                local_visitante: existing.local_visitante || d.local_visitante || "",
+                duracion: existing.duracion || existing.volumen || d.duracion || 90,
+              } as any);
+            } else {
+              const resVal =
+                mergedMatchResults[d.fecha] ||
+                mergedMatchResults[d.id] ||
+                d.resultado_partido ||
+                d.resultado ||
+                ((d.comentario_microciclo || d.comentario || "").match(/\b(\d+)\s*[-:]\s*(\d+)\b/)?.[0]) ||
+                "";
+              sesionesMap.set(d.fecha, {
+                ...d,
+                id: d.id || `ses_${d.fecha}`,
+                fecha: d.fecha,
+                semana: d.semana ?? null,
+                evento: d.evento || "",
+                evento_am: d.evento_am || d.evento || d.evento_1 || "",
+                evento_pm: d.evento_pm || d.evento_2 || "",
+                duracion: d.duracion || 90,
+                rival: d.rival || localRivalMap[d.fecha]?.rival || "",
+                resultado: resVal,
+                resultado_partido: resVal,
+                local_visitante: d.local_visitante || "",
+                md: d.md || "",
+              } as any);
+            }
+          }
+        });
+
+        // Asegurar que todas las sesiones de Supabase tengan inyectado su resultado guardado
+        Array.from(sesionesMap.values()).forEach((s: any) => {
+          if (CANCELLED_MATCH_DATES.has(s.fecha)) {
+            s.rival = "";
+            s.evento = "";
+            s.evento_am = "";
+            s.evento_pm = "";
+            s.md = "+1 MD";
+            s.resultado = "";
+            s.resultado_partido = "";
+            return;
+          }
+          const resVal = mergedMatchResults[s.fecha] || (s.id ? mergedMatchResults[s.id] : "") || s.resultado_partido || s.resultado || "";
+          if (resVal) {
+            s.resultado = resVal;
+            s.resultado_partido = resVal;
+          }
+        });
+
+        // Merge bloquesMap: Supabase tiene prioridad sobre localStorage
+        const supabaseBloquesMap = res?.bloquesMap || {};
+        Object.keys(localBloquesMap).forEach((k) => {
+          const b = localBloquesMap[k];
+          const fecha = b?.fecha || (k.includes("_slot_") ? k.split("_slot_")[0] : "");
+          if (fecha && CANCELLED_MATCH_DATES.has(fecha)) {
+            delete localBloquesMap[k];
+          }
+        });
+        localBloquesMap = { ...localBloquesMap, ...supabaseBloquesMap };
 
         Object.keys(localBloquesMap).forEach((k) => {
           const b = localBloquesMap[k];
           if (!b) return;
           const fecha = b.fecha || (k.includes("_slot_") ? k.split("_slot_")[0] : "");
-          if (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha) && !sesionesMap.has(fecha)) {
+          if (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha) && !CANCELLED_MATCH_DATES.has(fecha) && !sesionesMap.has(fecha)) {
             sesionesMap.set(fecha, {
               id: b.id || `ses_${fecha}`,
               fecha: fecha,
@@ -468,12 +584,15 @@ export default function ReportPartidosPage() {
               evento_1: b.tipo || null,
               duracion: b.duracion ? Number(b.duracion) : 90,
               rival: b.rival || (isPartidoCode(b.tipo) ? b.comentario : "") || "",
+              resultado: mergedMatchResults[fecha] || "",
+              resultado_partido: mergedMatchResults[fecha] || "",
               md: "",
             } as any);
           }
         });
 
         Array.from(sesionesMap.values()).forEach((s: any) => {
+          if (CANCELLED_MATCH_DATES.has(s.fecha)) return;
           for (let slot = 0; slot < 6; slot++) {
             const b = localBloquesMap[`${s.fecha}_slot_${slot}`] || (s.id ? localBloquesMap[`${s.id}_slot_${slot}`] : null);
             if (b && b.tipo) {
@@ -489,7 +608,7 @@ export default function ReportPartidosPage() {
               } else if (isPartidoCode(b.tipo) && b.comentario && (!s.rival || s.rival === "") && !isNonMatchComment(b.comentario)) {
                 s.rival = b.comentario;
               }
-              if (b.resultado_partido || b.resultado) {
+              if ((b.resultado_partido || b.resultado) && !s.resultado) {
                 s.resultado = b.resultado_partido || b.resultado;
                 s.resultado_partido = b.resultado_partido || b.resultado;
               }
@@ -500,23 +619,23 @@ export default function ReportPartidosPage() {
           }
         });
 
-        // Asegurar que 2026-07-26 quede completamente como día sin eventos
-        const s26 = sesionesMap.get("2026-07-26") as any;
-        if (s26) {
-          s26.evento_am = "D";
-          s26.evento = "D";
-          s26.md = "";
-          s26.duracion = 0;
-          s26.rival = "";
-        }
+        // Asegurar que 2026-07-26 y 2026-11-29 queden completamente como días sin partido
+        ["2026-07-26", "2026-11-29"].forEach((cancelledF) => {
+          const sC = sesionesMap.get(cancelledF) as any;
+          if (sC) {
+            sC.evento_am = cancelledF === "2026-07-26" ? "D" : "";
+            sC.evento = cancelledF === "2026-07-26" ? "D" : "";
+            sC.evento_pm = "";
+            sC.md = cancelledF === "2026-11-29" ? "+1 MD" : "";
+            sC.duracion = 0;
+            sC.rival = "";
+            sC.resultado = "";
+            sC.resultado_partido = "";
+          }
+        });
 
         const finalJugList = jugList.length > 0 ? jugList : rawJugList;
         const allGps = (res?.gps || []).concat(localGpsList);
-
-        // Merge bloquesMap de Supabase
-        if (res?.bloquesMap && Object.keys(res.bloquesMap).length > 0) {
-          localBloquesMap = { ...res.bloquesMap, ...localBloquesMap };
-        }
 
         // Merge minutos_jugador_evento de Supabase — tiene prioridad sobre localStorage
         if (res?.minutosJugadorEvento && Object.keys(res.minutosJugadorEvento).length > 0) {
@@ -650,13 +769,31 @@ export default function ReportPartidosPage() {
     if (isNaN(num) || num < 0) return;
 
     const newTitular = num > 45 ? "T" : (num > 0 ? "S" : "");
+    const manualItem = { minutos: num, duracion: num, realiza: num > 0, titularidad: newTitular, manual: true };
 
-    // 1. Actualizar estado local reactivo
-    const key = `${j.id}_${p.fecha}`;
-    const keySes = p.sesionRef?.id ? `${j.id}_${p.sesionRef.id}` : null;
+    // 1. Actualizar TODAS las claves de (jugador, fecha) en el mapa reactivo para evitar conflictos con _Pa/_partido/UUID
     const nextMinMap = { ...minutesMap };
-    nextMinMap[key] = { minutos: num, titularidad: newTitular };
-    if (keySes) nextMinMap[keySes] = { minutos: num, titularidad: newTitular };
+    const sId = p.sesionRef?.id;
+    Object.keys(nextMinMap).forEach((existingKey) => {
+      const matchesDate = existingKey.includes(p.fecha) || Boolean(sId && existingKey.includes(sId));
+      if (!matchesDate) return;
+      const prefix = existingKey.includes(p.fecha)
+        ? existingKey.split(p.fecha)[0].replace(/_$/, "")
+        : sId && existingKey.includes(sId)
+        ? existingKey.split(sId)[0].replace(/_$/, "")
+        : "";
+      if (prefix && isPlayerMatch(prefix, j)) {
+        nextMinMap[existingKey] = manualItem;
+      }
+    });
+
+    const key = `${j.id}_${p.fecha}`;
+    const keySes = sId ? `${j.id}_${sId}` : null;
+    nextMinMap[key] = manualItem;
+    nextMinMap[`${key}_Pa`] = manualItem;
+    nextMinMap[`${key}_partido`] = manualItem;
+    if (p.id) nextMinMap[`${key}_${p.id}`] = manualItem;
+    if (keySes) nextMinMap[keySes] = manualItem;
     setMinutesMap(nextMinMap);
 
     // 2. Guardar en localStorage y emitir evento
@@ -666,21 +803,16 @@ export default function ReportPartidosPage() {
       window.dispatchEvent(new CustomEvent("minutes_updated"));
     } catch (e) {}
 
-    // 3. Persistir en Supabase (DOBLE ESCRITURA: minutos_jugador_evento + estado_diario_jugador)
+    // 3. Persistir en Supabase (minutos_jugador_evento + partidos_minutos_manuales + estado_diario_jugador)
+    setSaveDbStatus("⏳ Guardando minutos...");
     try {
       await saveReportePartidosPlayerMinute(j.id, p.fecha, num, newTitular as any);
-    } catch (e) {}
-
-    // 4. TAMBIÉN guardar en minutos_jugador_evento (la tabla principal de minutos)
-    try {
-      await saveMinutosJugadorEvento([{
-        jugador_id: j.id,
-        fecha: p.fecha,
-        evento_id: p.id || "Pa",
-        minutos: num,
-        duracion: num,
-      }]);
-    } catch (e) {}
+      setSaveDbStatus(`✓ Minutos guardados en BBDD (${(j.apodo || j.nombre || "").toUpperCase()}: ${num}')`);
+      setTimeout(() => setSaveDbStatus(null), 3500);
+    } catch (e) {
+      setSaveDbStatus("⚠️ Error al guardar en BBDD");
+      setTimeout(() => setSaveDbStatus(null), 4000);
+    }
   };
 
   const handleCommentChange = (text: string) => {
@@ -968,6 +1100,7 @@ export default function ReportPartidosPage() {
     // ── BÚSQUEDA EN minutesMap (incluye BBDD + localStorage mergeado) ──
     // La clave tiene formato: jugadorId_fecha_eventoId o jugadorId_fecha_Pa
     if (minutesMap && typeof minutesMap === "object") {
+      let manualMin: number | null = null;
       let matchMin: number | null = null;
       let fallbackMin: number | null = null;
 
@@ -1005,6 +1138,12 @@ export default function ReportPartidosPage() {
 
         if (num === null) continue;
 
+        // Si el registro fue guardado manualmente, tiene prioridad absoluta (incluso si es 0)
+        if (typeof val === "object" && val !== null && (val as any).manual === true) {
+          manualMin = num;
+          continue;
+        }
+
         const kLow = k.toLowerCase();
         const isExplicitMatchKey = kLow.endsWith("_pa") || kLow.endsWith("_partido") || Boolean(matchBlockId && k.includes(matchBlockId));
 
@@ -1025,6 +1164,7 @@ export default function ReportPartidosPage() {
         }
       }
 
+      if (manualMin !== null) return manualMin;
       if (matchMin !== null) return matchMin;
       if (fallbackMin !== null && fallbackMin > 0) return fallbackMin;
     }
@@ -1104,8 +1244,9 @@ export default function ReportPartidosPage() {
   function isSesionPartido(s?: SesionDia): boolean {
     if (!s || !s.fecha) return false;
 
-    // 1. Filtrar estrictamente: olvidar partidos y rivales previos al 01/10/2026
+    // 1. Filtrar estrictamente: olvidar partidos previos al 01/10/2026 y el partido cancelado del 29/11/2026
     if (s.fecha < "2026-10-01") return false;
+    if (s.fecha === "2026-11-29") return false;
     if (activeTemporada === "2025/26" && (s.fecha < "2025-07-01" || s.fecha >= "2026-07-01")) return false;
 
     const codeTipo = String((s as any).tipo_de_evento || (s as any).tipo || "").trim().toUpperCase();
@@ -1382,8 +1523,8 @@ export default function ReportPartidosPage() {
     } catch (e) {}
   };
 
-  // Actualizar resultado de partido directamente con sincronización a Calendario
-  const handleUpdateResultado = (fecha: string, dayId: string, currentRes?: string, rivalName?: string) => {
+  // Actualizar resultado de partido directamente con persistencia en Supabase + sincronización a Calendario
+  const handleUpdateResultado = async (fecha: string, dayId: string, currentRes?: string, rivalName?: string) => {
     const promptMsg = "Resultado del partido vs " + (rivalName || "rival") + " (ej. 2-1, 0-0, 1-3, V, E, D):";
     const input = window.prompt(promptMsg, currentRes || "");
     if (input === null) return;
@@ -1401,8 +1542,13 @@ export default function ReportPartidosPage() {
     try {
       const rawMap = localStorage.getItem("match_results_map_v1") || "{}";
       const map = JSON.parse(rawMap);
-      map[fecha] = newRes;
-      if (dayId) map[dayId] = newRes;
+      if (newRes) {
+        map[fecha] = newRes;
+        if (dayId) map[dayId] = newRes;
+      } else {
+        delete map[fecha];
+        if (dayId) delete map[dayId];
+      }
       localStorage.setItem("match_results_map_v1", JSON.stringify(map));
 
       const rawDays = localStorage.getItem("planificacion_days_v2") || localStorage.getItem("planificacion_days_v1");
@@ -1421,6 +1567,67 @@ export default function ReportPartidosPage() {
       window.dispatchEvent(new Event("storage"));
     } catch (e) {
       console.error(e);
+    }
+
+    // Persistir resultado en Supabase de forma permanente
+    setSaveDbStatus("⏳ Guardando resultado...");
+    try {
+      const payload: Record<string, string> = { [fecha]: newRes };
+      if (dayId && dayId !== fecha) payload[dayId] = newRes;
+      await saveMatchResultsServer(payload);
+      setSaveDbStatus(`✓ Resultado guardado en BBDD (${rivalName || fecha}: ${newRes || "borrado"})`);
+      setTimeout(() => setSaveDbStatus(null), 3500);
+    } catch (e) {
+      console.error("Error guardando resultado en BBDD:", e);
+      setSaveDbStatus("⚠️ Error al guardar resultado en BBDD");
+      setTimeout(() => setSaveDbStatus(null), 4000);
+    }
+  };
+
+  // Guardar todos los minutos y resultados visibles en BBDD de una vez
+  const handleSaveAllToBBDD = async () => {
+    setIsBulkSaving(true);
+    setSaveDbStatus("⏳ Guardando minutos y resultados en BBDD...");
+    try {
+      const resultsToSave: Record<string, string> = {};
+      const minutesToSave: Array<{ jugador_id: string; fecha: string; minutos: number; titularidad?: string }> = [];
+
+      listaPartidos.forEach((p) => {
+        if (p.resultado && p.resultado.trim()) {
+          resultsToSave[p.fecha] = p.resultado.trim();
+        }
+        if (!p.esFuturo) {
+          realActivePlayers.forEach((j) => {
+            const cell = matrixCellData.get(`${j.id}_${p.id}`);
+            if (cell && cell.mins > 0) {
+              minutesToSave.push({
+                jugador_id: j.id,
+                fecha: p.fecha,
+                minutos: cell.mins,
+                titularidad: cell.esTitular ? "T" : "S",
+              });
+            }
+          });
+        }
+      });
+
+      const res = await saveReportePartidosBulk({
+        results: resultsToSave,
+        minutes: minutesToSave,
+      });
+
+      if (res.success) {
+        setSaveDbStatus(`✓ Guardado en BBDD (${res.savedResults} resultados, ${res.savedMinutes} registros de minutos)`);
+      } else {
+        setSaveDbStatus("⚠️ Error al guardar en BBDD");
+      }
+      setTimeout(() => setSaveDbStatus(null), 4500);
+    } catch (err) {
+      console.error("Error en guardado masivo de partidos:", err);
+      setSaveDbStatus("⚠️ Error al guardar en BBDD");
+      setTimeout(() => setSaveDbStatus(null), 4500);
+    } finally {
+      setIsBulkSaving(false);
     }
   };
 
@@ -1855,7 +2062,8 @@ export default function ReportPartidosPage() {
         </div>
 
         {/* SELECTOR DE VISTA: MATRIZ DE MINUTOS vs ANÁLISIS POR RIVALES */}
-        <div className="no-print" style={{ display: "flex", gap: "8px", marginBottom: "12px", borderBottom: "1px solid #fecdd3", paddingBottom: "10px" }}>
+        <div className="no-print" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", marginBottom: "12px", borderBottom: "1px solid #fecdd3", paddingBottom: "10px" }}>
+          <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
           <button
             type="button"
             onClick={() => setActiveView("matriz")}
@@ -1898,6 +2106,49 @@ export default function ReportPartidosPage() {
             <span>🛡️</span>
             <span>Análisis por Rivales ({rivalesSummary.length} equipos)</span>
           </button>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            {saveDbStatus && (
+              <span
+                style={{
+                  fontSize: "11px",
+                  fontWeight: 800,
+                  padding: "4px 10px",
+                  borderRadius: "999px",
+                  background: saveDbStatus.startsWith("✓") ? "#dcfce7" : saveDbStatus.startsWith("⚠️") ? "#fee2e2" : "#fef3c7",
+                  color: saveDbStatus.startsWith("✓") ? "#166534" : saveDbStatus.startsWith("⚠️") ? "#991b1b" : "#92400e",
+                  border: `1px solid ${saveDbStatus.startsWith("✓") ? "#86efac" : saveDbStatus.startsWith("⚠️") ? "#fca5a5" : "#fde047"}`,
+                }}
+              >
+                {saveDbStatus}
+              </span>
+            )}
+            <button
+              type="button"
+              disabled={isBulkSaving}
+              onClick={handleSaveAllToBBDD}
+              style={{
+                padding: "7px 14px",
+                borderRadius: "8px",
+                fontSize: "11.5px",
+                fontWeight: 900,
+                cursor: isBulkSaving ? "wait" : "pointer",
+                border: "none",
+                background: "#16a34a",
+                color: "#ffffff",
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+                boxShadow: "0 2px 5px rgba(22, 163, 74, 0.28)",
+                opacity: isBulkSaving ? 0.7 : 1,
+              }}
+              title="Guardar todos los minutos y resultados actuales de forma permanente en Supabase"
+            >
+              <span>💾</span>
+              <span>{isBulkSaving ? "Guardando..." : "Guardar en BBDD"}</span>
+            </button>
+          </div>
         </div>
 
         {/* BARRA DE FILTROS Y CONTROLES INTERACTIVOS (UNA SOLA FILA) */}

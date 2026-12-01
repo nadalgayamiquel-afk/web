@@ -4267,6 +4267,297 @@ export async function saveMinutosJugadorEvento(minutoRows: any[]) {
 }
 
 
+const MATCH_RESULTS_UUID = "00000000-0000-0000-0000-00000000000d";
+const PARTIDOS_MINUTOS_MANUALES_UUID = "00000000-0000-0000-0000-00000000000e";
+
+async function fetchAllTableRows(supabase: any, table: string, filterFn?: (q: any) => any): Promise<any[]> {
+  const PAGE_SIZE = 1000;
+  let all: any[] = [];
+  let from = 0;
+  while (true) {
+    let q = supabase.from(table).select("*").range(from, from + PAGE_SIZE - 1);
+    if (filterFn) q = filterFn(q);
+    const { data, error } = await q;
+    if (error || !data || data.length === 0) break;
+    all = all.concat(data);
+    if (data.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
+    if (from > 20000) break;
+  }
+  return all;
+}
+
+export async function getMatchResultsServer(): Promise<Record<string, string>> {
+  try {
+    const supabase = getServerSupabase();
+    const { data: dbRow } = await supabase
+      .from("db_testing")
+      .select("data")
+      .eq("id", MATCH_RESULTS_UUID)
+      .eq("test_type_id", "match_results")
+      .maybeSingle();
+
+    if (dbRow?.data && typeof dbRow.data === "object") {
+      const results = (dbRow.data as any).results;
+      if (results && typeof results === "object" && !Array.isArray(results)) {
+        return results;
+      }
+    }
+
+    const { data: clubRow } = await supabase
+      .from("configuracion_club")
+      .select("config_json")
+      .eq("id", "default")
+      .maybeSingle();
+
+    if (clubRow?.config_json?.matchResults && typeof clubRow.config_json.matchResults === "object") {
+      return clubRow.config_json.matchResults;
+    }
+
+    const path = require("path");
+    const filePath = path.join(process.cwd(), "public", "match_results.json");
+    if (fs.existsSync(filePath)) {
+      const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+      if (parsed?.results && typeof parsed.results === "object") {
+        return parsed.results;
+      }
+    }
+  } catch (e) {
+    console.error("Error getMatchResultsServer:", e);
+  }
+  return {};
+}
+
+export async function saveMatchResultsServer(
+  results: Record<string, string>
+): Promise<{ success: boolean; results: Record<string, string> }> {
+  try {
+    const valid = results && typeof results === "object" && !Array.isArray(results) ? results : {};
+    const existing = await getMatchResultsServer();
+    const merged: Record<string, string> = { ...existing, ...valid };
+    // Eliminar claves vacías si fueron borradas explícitamente
+    for (const [k, v] of Object.entries(valid)) {
+      if (v === "") delete merged[k];
+    }
+
+    const payload = {
+      results: merged,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const supabase = getServerSupabase();
+    await supabase.from("db_testing").upsert({
+      id: MATCH_RESULTS_UUID,
+      name: "Resultados Oficiales de Partidos",
+      test_type_id: "match_results",
+      structure: "CONFIG",
+      data: payload,
+    });
+
+    try {
+      const { data: clubRow } = await supabase
+        .from("configuracion_club")
+        .select("config_json")
+        .eq("id", "default")
+        .maybeSingle();
+
+      const existingConfig = clubRow?.config_json || {};
+      await supabase.from("configuracion_club").upsert(
+        {
+          id: "default",
+          config_json: {
+            ...existingConfig,
+            matchResults: merged,
+          },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+    } catch (e) {}
+
+    try {
+      const path = require("path");
+      const filePath = path.join(process.cwd(), "public", "match_results.json");
+      fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), "utf8");
+    } catch (e) {}
+
+    try {
+      const { revalidatePath } = require("next/cache");
+      revalidatePath("/informes/partidos");
+      revalidatePath("/calendario");
+      revalidatePath("/eventos");
+    } catch (e) {}
+
+    return { success: true, results: merged };
+  } catch (e) {
+    console.error("Error saveMatchResultsServer:", e);
+    return { success: false, results };
+  }
+}
+
+export async function getPartidosMinutosManualesServer(): Promise<Record<string, { minutos: number; titularidad?: string }>> {
+  try {
+    const supabase = getServerSupabase();
+    const { data: dbRow } = await supabase
+      .from("db_testing")
+      .select("data")
+      .eq("id", PARTIDOS_MINUTOS_MANUALES_UUID)
+      .eq("test_type_id", "partidos_minutos_manuales")
+      .maybeSingle();
+
+    if (dbRow?.data && typeof dbRow.data === "object") {
+      const entries = (dbRow.data as any).entries;
+      if (entries && typeof entries === "object" && !Array.isArray(entries)) {
+        return entries;
+      }
+    }
+
+    const { data: clubRow } = await supabase
+      .from("configuracion_club")
+      .select("config_json")
+      .eq("id", "default")
+      .maybeSingle();
+
+    if (clubRow?.config_json?.partidosMinutosManuales && typeof clubRow.config_json.partidosMinutosManuales === "object") {
+      return clubRow.config_json.partidosMinutosManuales;
+    }
+
+    const path = require("path");
+    const filePath = path.join(process.cwd(), "public", "partidos_minutos_manuales.json");
+    if (fs.existsSync(filePath)) {
+      const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+      if (parsed?.entries && typeof parsed.entries === "object") {
+        return parsed.entries;
+      }
+    }
+  } catch (e) {
+    console.error("Error getPartidosMinutosManualesServer:", e);
+  }
+  return {};
+}
+
+export async function savePartidosMinutosManualesServer(
+  updates: Record<string, { minutos: number; titularidad?: string }>
+): Promise<{ success: boolean }> {
+  try {
+    const existing = await getPartidosMinutosManualesServer();
+    const merged = { ...existing, ...(updates || {}) };
+    const payload = {
+      entries: merged,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const supabase = getServerSupabase();
+    await supabase.from("db_testing").upsert({
+      id: PARTIDOS_MINUTOS_MANUALES_UUID,
+      name: "Minutos Manuales de Partidos",
+      test_type_id: "partidos_minutos_manuales",
+      structure: "CONFIG",
+      data: payload,
+    });
+
+    try {
+      const { data: clubRow } = await supabase
+        .from("configuracion_club")
+        .select("config_json")
+        .eq("id", "default")
+        .maybeSingle();
+
+      const existingConfig = clubRow?.config_json || {};
+      await supabase.from("configuracion_club").upsert(
+        {
+          id: "default",
+          config_json: {
+            ...existingConfig,
+            partidosMinutosManuales: merged,
+          },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+    } catch (e) {}
+
+    try {
+      const path = require("path");
+      const filePath = path.join(process.cwd(), "public", "partidos_minutos_manuales.json");
+      fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), "utf8");
+    } catch (e) {}
+
+    return { success: true };
+  } catch (e) {
+    console.error("Error savePartidosMinutosManualesServer:", e);
+    return { success: false };
+  }
+}
+
+export async function saveReportePartidosBulk(payload: {
+  results?: Record<string, string>;
+  minutes?: Array<{ jugador_id: string; fecha: string; minutos: number; titularidad?: string }>;
+}): Promise<{ success: boolean; savedMinutes: number; savedResults: number }> {
+  let savedResults = 0;
+  let savedMinutes = 0;
+  try {
+    if (payload.results && Object.keys(payload.results).length > 0) {
+      const r = await saveMatchResultsServer(payload.results);
+      if (r.success) savedResults = Object.keys(payload.results).length;
+    }
+
+    if (Array.isArray(payload.minutes) && payload.minutes.length > 0) {
+      const supabase = getServerSupabase();
+      const manualEntries: Record<string, { minutos: number; titularidad?: string }> = {};
+      const minRows: any[] = [];
+
+      for (const m of payload.minutes) {
+        if (!m.jugador_id || !m.fecha) continue;
+        const dur = Number(m.minutos ?? 0);
+        const tit = m.titularidad || (dur > 45 ? "T" : dur > 0 ? "S" : "");
+        manualEntries[`${m.jugador_id}_${m.fecha}`] = { minutos: dur, titularidad: tit };
+        minRows.push(
+          {
+            jugador_id: String(m.jugador_id),
+            fecha: String(m.fecha),
+            evento_id: "Pa",
+            minutos: dur,
+            realiza: dur > 0,
+            manual: true,
+          },
+          {
+            jugador_id: String(m.jugador_id),
+            fecha: String(m.fecha),
+            evento_id: "partido",
+            minutos: dur,
+            realiza: dur > 0,
+            manual: true,
+          }
+        );
+      }
+
+      if (minRows.length > 0) {
+        // Upsert en bloques de 200
+        for (let i = 0; i < minRows.length; i += 200) {
+          const chunk = minRows.slice(i, i + 200);
+          await supabase
+            .from("minutos_jugador_evento")
+            .upsert(chunk, { onConflict: "jugador_id, fecha, evento_id" });
+        }
+      }
+
+      await savePartidosMinutosManualesServer(manualEntries);
+      savedMinutes = payload.minutes.length;
+    }
+
+    try {
+      const { revalidatePath } = require("next/cache");
+      revalidatePath("/informes/partidos");
+    } catch (e) {}
+
+    return { success: true, savedMinutes, savedResults };
+  } catch (e) {
+    console.error("Error saveReportePartidosBulk:", e);
+    return { success: false, savedMinutes, savedResults };
+  }
+}
+
 export async function getReportePartidosData(equipo?: string): Promise<any> {
   try {
     const supabase = getServerSupabase();
@@ -4281,31 +4572,59 @@ export async function getReportePartidosData(equipo?: string): Promise<any> {
     }
 
     let rawJ: any = null, rawS: any = null, rawB: any = null, rawE: any = null, rawG: any = null, rawM: any = null;
+    let matchResults: Record<string, string> = {};
+    let manualMinutes: Record<string, { minutos: number; titularidad?: string }> = {};
+
     try {
-      const results = await Promise.all([
+      const [jRes, sRes, bRows, eRows, gRows, mRows, resMap, manMinMap] = await Promise.all([
         jugQuery.order("nombre"),
         supabase.from("sesiones_dia").select("*").gte("fecha", "2026-10-01").order("fecha", { ascending: true }),
-        supabase.from("sesiones_dia_bloques").select("*"),
-        supabase.from("estado_diario_jugador").select("*"),
-        supabase.from("gps_datos").select("*"),
-        supabase.from("minutos_jugador_evento").select("*"),
+        fetchAllTableRows(supabase, "sesiones_dia_bloques", (q) => q.gte("fecha", "2026-10-01")),
+        fetchAllTableRows(supabase, "estado_diario_jugador"),
+        fetchAllTableRows(supabase, "gps_datos", (q) => q.gte("fecha", "2026-10-01")),
+        fetchAllTableRows(supabase, "minutos_jugador_evento", (q) => q.gte("fecha", "2026-10-01")),
+        getMatchResultsServer(),
+        getPartidosMinutosManualesServer(),
       ]);
-      rawJ = results[0]?.data;
-      rawS = results[1]?.data;
-      rawB = results[2]?.data;
-      rawE = results[3]?.data;
-      rawG = results[4]?.data;
-      rawM = results[5]?.data;
+      rawJ = jRes?.data;
+      rawS = sRes?.data;
+      rawB = bRows;
+      rawE = eRows;
+      rawG = gRows;
+      rawM = mRows;
+      matchResults = resMap || {};
+      manualMinutes = manMinMap || {};
     } catch (e) {
-      console.warn("Exception getInformeJugadorData, using master backup:", e);
+      console.warn("Exception getReportePartidosData, using master backup:", e);
     }
 
     const jugadores = (rawJ && rawJ.length > 0) ? rawJ : getMasterBackupTable("jugadores");
-    const sesiones = (rawS && rawS.length > 0) ? rawS : getMasterBackupTable("sesiones_dia");
+    const sesionesRaw = (rawS && rawS.length > 0) ? rawS : getMasterBackupTable("sesiones_dia");
     const bloques = (rawB && rawB.length > 0) ? rawB : getMasterBackupTable("sesiones_dia_bloques");
     const estados = (rawE && rawE.length > 0) ? rawE : getMasterBackupTable("estado_diario_jugador");
     const gps = (rawG && rawG.length > 0) ? rawG : getMasterBackupTable("gps_datos");
     const minutosJugador = (rawM && rawM.length > 0) ? rawM : getMasterBackupTable("minutos_jugador_evento");
+
+    // Inyectar resultados persistentes en sesiones y asegurar que el partido cancelado 2026-11-29 esté limpio
+    const sesiones = (sesionesRaw || []).map((s: any) => {
+      const resSaved = matchResults[s.fecha] || (s.id ? matchResults[s.id] : "") || s.resultado_partido || s.resultado || "";
+      if (s.fecha === "2026-11-29") {
+        return {
+          ...s,
+          rival: "",
+          evento_am: "",
+          evento_pm: "",
+          md: "+1 MD",
+          resultado: "",
+          resultado_partido: "",
+        };
+      }
+      return {
+        ...s,
+        resultado: resSaved,
+        resultado_partido: resSaved,
+      };
+    });
 
     const sesionIdToFecha = new Map<string, string>();
     (sesiones || []).forEach((s: any) => {
@@ -4314,7 +4633,7 @@ export async function getReportePartidosData(equipo?: string): Promise<any> {
 
     const bloquesMap: Record<string, any> = {};
     (bloques || []).forEach((b: any) => {
-      if (b.fecha) {
+      if (b.fecha && b.fecha !== "2026-11-29") {
         bloquesMap[`${b.fecha}_slot_${b.slot}`] = b;
         if (b.day_id) bloquesMap[`${b.day_id}_slot_${b.slot}`] = b;
         if (b.id) bloquesMap[b.id] = b;
@@ -4323,36 +4642,58 @@ export async function getReportePartidosData(equipo?: string): Promise<any> {
 
     const minutosMap: Record<string, any> = {};
     (minutosJugador || []).forEach((row: any) => {
-      if (!row.jugador_id || !row.fecha) return;
+      if (!row.jugador_id || !row.fecha || row.fecha === "2026-11-29") return;
       const dur = Number(row.minutos ?? row.duracion ?? 0);
-      const item = { minutos: dur, duracion: dur, realiza: row.realiza !== undefined ? Boolean(row.realiza) : dur > 0 };
-      minutosMap[`${row.jugador_id}_${row.fecha}_${row.evento_id}`] = item;
-      minutosMap[`${row.jugador_id}_${row.fecha}`] = item;
-      minutosMap[`${row.jugador_id}_${row.fecha}_Pa`] = item;
-      minutosMap[`${row.jugador_id}_${row.fecha}_partido`] = item;
+      const isManual = Boolean(row.manual);
+      const item = {
+        minutos: dur,
+        duracion: dur,
+        realiza: row.realiza !== undefined ? Boolean(row.realiza) : dur > 0,
+        manual: isManual,
+        titularidad: dur > 45 ? "T" : dur > 0 ? "S" : "",
+      };
+      const baseKey = `${row.jugador_id}_${row.fecha}`;
+      minutosMap[`${baseKey}_${row.evento_id}`] = item;
+      // Si ya existe un registro manual para esta fecha, no sobrescribirlo con uno no-manual
+      if (!minutosMap[baseKey]?.manual || isManual) {
+        minutosMap[baseKey] = item;
+        minutosMap[`${baseKey}_Pa`] = item;
+        minutosMap[`${baseKey}_partido`] = item;
+      }
     });
 
     const estadosWithFecha = (estados || []).map((e: any) => {
       const fecha = sesionIdToFecha.get(e.sesion_dia_id) || e.fecha;
-      if (e.jugador_id && fecha) {
+      if (e.jugador_id && fecha && fecha !== "2026-11-29") {
         const dur = Number(e.minutos ?? e.duracion_evento ?? 0);
         const tit = e.titularidad || (dur > 45 ? "T" : (dur > 0 ? "S" : undefined));
         const k = `${e.jugador_id}_${fecha}`;
         if (!minutosMap[k]) {
           minutosMap[k] = { minutos: dur, duracion: dur, realiza: dur > 0, titularidad: tit };
-        } else {
-          if (tit) minutosMap[k].titularidad = tit;
+        } else if (tit && !minutosMap[k].manual) {
+          minutosMap[k].titularidad = tit;
         }
         if (minutosMap[`${k}_Pa`]) {
-          if (tit) minutosMap[`${k}_Pa`].titularidad = tit;
+          if (tit && !minutosMap[`${k}_Pa`].manual) minutosMap[`${k}_Pa`].titularidad = tit;
         } else {
           minutosMap[`${k}_Pa`] = { minutos: dur, duracion: dur, realiza: dur > 0, titularidad: tit };
         }
-        if (e.sesion_dia_id) {
+        if (e.sesion_dia_id && !minutosMap[`${e.jugador_id}_${e.sesion_dia_id}`]?.manual) {
           minutosMap[`${e.jugador_id}_${e.sesion_dia_id}`] = { minutos: dur, titularidad: tit };
         }
       }
       return { ...e, fecha };
+    });
+
+    // Prioridad MÁXIMA: minutos manuales guardados explícitamente desde /informes/partidos
+    Object.entries(manualMinutes || {}).forEach(([k, val]) => {
+      if (!val || k.includes("2026-11-29")) return;
+      const dur = Number(val.minutos ?? 0);
+      const tit = val.titularidad || (dur > 45 ? "T" : dur > 0 ? "S" : "");
+      const item = { minutos: dur, duracion: dur, realiza: dur > 0, titularidad: tit, manual: true };
+      minutosMap[k] = item;
+      minutosMap[`${k}_Pa`] = item;
+      minutosMap[`${k}_partido`] = item;
     });
 
     return {
@@ -4362,16 +4703,30 @@ export async function getReportePartidosData(equipo?: string): Promise<any> {
       estados: estadosWithFecha,
       gps: gps || [],
       minutosJugadorEvento: minutosMap,
+      matchResults,
+      manualMinutes,
     };
   } catch (err: any) {
     console.error("Error getReportePartidosData:", err);
-    return { sesiones: [], minutosJugadorEvento: {}, jugadores: [], estados: [], gps: [], bloquesMap: {} };
+    return { sesiones: [], minutosJugadorEvento: {}, jugadores: [], estados: [], gps: [], bloquesMap: {}, matchResults: {}, manualMinutes: {} };
   }
 }
 
 export async function saveReportePartidosPlayerMinute(jugadorId: string, fecha: string, minutos: number | null, titular: any) {
   const supabase = getServerSupabase();
   const dur = minutos ?? 0;
+  const tit = typeof titular === "string" && titular ? titular : (dur > 45 ? "T" : dur > 0 ? "S" : "");
+
+  // 1. Actualizar cualquier fila previa de ese jugador en esa fecha para que no queden duplicados contradictorios
+  try {
+    await supabase
+      .from("minutos_jugador_evento")
+      .update({ minutos: dur, realiza: dur > 0, manual: true })
+      .eq("jugador_id", jugadorId)
+      .eq("fecha", fecha);
+  } catch (e) {}
+
+  // 2. Upsert autoritativo para Pa y partido con manual: true
   const rows = [
     {
       jugador_id: jugadorId,
@@ -4379,6 +4734,7 @@ export async function saveReportePartidosPlayerMinute(jugadorId: string, fecha: 
       evento_id: "partido",
       minutos: dur,
       realiza: dur > 0,
+      manual: true,
     },
     {
       jugador_id: jugadorId,
@@ -4386,6 +4742,7 @@ export async function saveReportePartidosPlayerMinute(jugadorId: string, fecha: 
       evento_id: "Pa",
       minutos: dur,
       realiza: dur > 0,
+      manual: true,
     },
   ];
   const { error } = await supabase.from("minutos_jugador_evento").upsert(rows, { onConflict: "jugador_id, fecha, evento_id" });
@@ -4393,6 +4750,16 @@ export async function saveReportePartidosPlayerMinute(jugadorId: string, fecha: 
     console.error("Error saveReportePartidosPlayerMinute:", error);
   }
 
+  // 3. Guardar en respaldo autoritativo de minutos manuales (db_testing + configuracion_club + JSON)
+  try {
+    await savePartidosMinutosManualesServer({
+      [`${jugadorId}_${fecha}`]: { minutos: dur, titularidad: tit },
+    });
+  } catch (e: any) {
+    console.error("Error savePartidosMinutosManualesServer:", e?.message);
+  }
+
+  // 4. Sincronizar estado_diario_jugador
   try {
     const { data: sesion } = await supabase
       .from("sesiones_dia")
@@ -4424,6 +4791,13 @@ export async function saveReportePartidosPlayerMinute(jugadorId: string, fecha: 
   } catch (e: any) {
     console.error("Error sync estado_diario en saveReportePartidosPlayerMinute:", e?.message);
   }
+
+  try {
+    const { revalidatePath } = require("next/cache");
+    revalidatePath("/informes/partidos");
+  } catch (e) {}
+
+  return { success: true };
 }
 
 /**

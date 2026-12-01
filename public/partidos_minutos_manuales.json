@@ -1,0 +1,785 @@
+{
+  "entries": {
+    "7b9ea804-6620-4222-addc-bd92ed568738_2026-10-16": {
+      "minutos": 27,
+      "titularidad": "S"
+    },
+    "761ccd3e-f070-401a-8c64-d8efe5a19601_2026-10-16": {
+      "minutos": 27,
+      "titularidad": "S"
+    },
+    "5b2a3f2a-59d4-4acc-9edb-8fad83e23255_2026-10-16": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "98b96ba6-452b-42d0-98a7-46494805f57d_2026-10-16": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "98b0633a-766d-4e9f-a414-fe6caaff1216_2026-10-16": {
+      "minutos": 63,
+      "titularidad": "T"
+    },
+    "c7e00847-0ee8-4179-9ce9-baeeab36b68f_2026-10-16": {
+      "minutos": 72,
+      "titularidad": "T"
+    },
+    "99f7e626-3a56-4713-aa74-cf40457b7f42_2026-10-16": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "814b1a79-cfb7-4043-b2c6-44373911909e_2026-10-16": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "09c711ca-94ef-4e87-bb2b-eac760b560a5_2026-10-16": {
+      "minutos": 63,
+      "titularidad": "T"
+    },
+    "9658fd9f-9012-443f-a528-14368b8b6436_2026-10-16": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "ab298ab8-69cc-4c04-a572-a795f1c9c29d_2026-10-11": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "7b9ea804-6620-4222-addc-bd92ed568738_2026-10-11": {
+      "minutos": 24,
+      "titularidad": "S"
+    },
+    "761ccd3e-f070-401a-8c64-d8efe5a19601_2026-10-11": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "5b2a3f2a-59d4-4acc-9edb-8fad83e23255_2026-10-11": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "98b96ba6-452b-42d0-98a7-46494805f57d_2026-10-11": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "98b0633a-766d-4e9f-a414-fe6caaff1216_2026-10-11": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "c7e00847-0ee8-4179-9ce9-baeeab36b68f_2026-10-11": {
+      "minutos": 89,
+      "titularidad": "T"
+    },
+    "99f7e626-3a56-4713-aa74-cf40457b7f42_2026-10-11": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "814b1a79-cfb7-4043-b2c6-44373911909e_2026-10-11": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "09c8253e-6341-4afa-99c8-9e1fd4e6da9d_2026-10-11": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "09c711ca-94ef-4e87-bb2b-eac760b560a5_2026-10-11": {
+      "minutos": 66,
+      "titularidad": "T"
+    },
+    "65361137-e803-4ee7-81e2-cffe149ad3ac_2026-10-11": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "22221b7a-3581-40f1-9d6f-dbc98a22a8c4_2026-10-11": {
+      "minutos": 15,
+      "titularidad": "S"
+    },
+    "9658fd9f-9012-443f-a528-14368b8b6436_2026-10-11": {
+      "minutos": 75,
+      "titularidad": "T"
+    },
+    "54d42bc5-1d21-4d00-afea-0a8929f962de_2026-10-11": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "d2f1ebac-066f-409c-a6d1-c0a45cdee954_2026-10-11": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "2bdda3ea-4c14-44c4-9bba-197d22816d32_2026-10-11": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "5f0c7be3-d906-4bb1-9788-82a94109287e_2026-10-11": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "0c98b71d-b2a5-40bb-92bc-412e88c68e9d_2026-10-11": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "ab298ab8-69cc-4c04-a572-a795f1c9c29d_2026-11-14": {
+      "minutos": 28,
+      "titularidad": "S"
+    },
+    "7b9ea804-6620-4222-addc-bd92ed568738_2026-11-14": {
+      "minutos": 80,
+      "titularidad": "T"
+    },
+    "761ccd3e-f070-401a-8c64-d8efe5a19601_2026-11-14": {
+      "minutos": 21,
+      "titularidad": "S"
+    },
+    "5b2a3f2a-59d4-4acc-9edb-8fad83e23255_2026-11-14": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "98b96ba6-452b-42d0-98a7-46494805f57d_2026-11-14": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "c7e00847-0ee8-4179-9ce9-baeeab36b68f_2026-11-14": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "99f7e626-3a56-4713-aa74-cf40457b7f42_2026-11-14": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "814b1a79-cfb7-4043-b2c6-44373911909e_2026-11-14": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "09c711ca-94ef-4e87-bb2b-eac760b560a5_2026-11-14": {
+      "minutos": 62,
+      "titularidad": "T"
+    },
+    "22221b7a-3581-40f1-9d6f-dbc98a22a8c4_2026-11-14": {
+      "minutos": 10,
+      "titularidad": "S"
+    },
+    "9658fd9f-9012-443f-a528-14368b8b6436_2026-11-14": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "54d42bc5-1d21-4d00-afea-0a8929f962de_2026-11-14": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "d2f1ebac-066f-409c-a6d1-c0a45cdee954_2026-11-14": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "2bdda3ea-4c14-44c4-9bba-197d22816d32_2026-11-14": {
+      "minutos": 80,
+      "titularidad": "T"
+    },
+    "5f0c7be3-d906-4bb1-9788-82a94109287e_2026-11-14": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "0c98b71d-b2a5-40bb-92bc-412e88c68e9d_2026-11-14": {
+      "minutos": 10,
+      "titularidad": "S"
+    },
+    "24c7dc44-6a31-4ecd-b2e3-7c13f0c8e67d_2026-11-14": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "ab298ab8-69cc-4c04-a572-a795f1c9c29d_2026-10-30": {
+      "minutos": 24,
+      "titularidad": "S"
+    },
+    "7b9ea804-6620-4222-addc-bd92ed568738_2026-10-30": {
+      "minutos": 84,
+      "titularidad": "T"
+    },
+    "761ccd3e-f070-401a-8c64-d8efe5a19601_2026-10-30": {
+      "minutos": 24,
+      "titularidad": "S"
+    },
+    "5b2a3f2a-59d4-4acc-9edb-8fad83e23255_2026-10-30": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "98b96ba6-452b-42d0-98a7-46494805f57d_2026-10-30": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "98b0633a-766d-4e9f-a414-fe6caaff1216_2026-10-30": {
+      "minutos": 73,
+      "titularidad": "T"
+    },
+    "c7e00847-0ee8-4179-9ce9-baeeab36b68f_2026-10-30": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "99f7e626-3a56-4713-aa74-cf40457b7f42_2026-10-30": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "814b1a79-cfb7-4043-b2c6-44373911909e_2026-10-30": {
+      "minutos": 6,
+      "titularidad": "S"
+    },
+    "09c711ca-94ef-4e87-bb2b-eac760b560a5_2026-10-30": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "9658fd9f-9012-443f-a528-14368b8b6436_2026-10-30": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "54d42bc5-1d21-4d00-afea-0a8929f962de_2026-10-30": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "d2f1ebac-066f-409c-a6d1-c0a45cdee954_2026-10-30": {
+      "minutos": 17,
+      "titularidad": "S"
+    },
+    "2bdda3ea-4c14-44c4-9bba-197d22816d32_2026-10-30": {
+      "minutos": 84,
+      "titularidad": "T"
+    },
+    "5f0c7be3-d906-4bb1-9788-82a94109287e_2026-10-30": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "24c7dc44-6a31-4ecd-b2e3-7c13f0c8e67d_2026-10-30": {
+      "minutos": 6,
+      "titularidad": "S"
+    },
+    "f2370522-a458-40bc-b7af-788063bc1b81_2026-10-30": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "e910d5be-c87a-4914-b77e-6a160a0a5c06_2026-10-30": {
+      "minutos": 66,
+      "titularidad": "T"
+    },
+    "ab298ab8-69cc-4c04-a572-a795f1c9c29d_2026-10-16": {
+      "minutos": 27,
+      "titularidad": "S"
+    },
+    "d93e2fef-726e-4dcf-95d8-e8625701acab_2026-10-30": {
+      "minutos": 66,
+      "titularidad": "T"
+    },
+    "24c7dc44-6a31-4ecd-b2e3-7c13f0c8e67d_2026-10-11": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "de8c9709-f1a3-43b2-836e-e4b12faccfa9_2026-10-11": {
+      "minutos": 75,
+      "titularidad": "T"
+    },
+    "f2370522-a458-40bc-b7af-788063bc1b81_2026-10-11": {
+      "minutos": 1,
+      "titularidad": "S"
+    },
+    "e910d5be-c87a-4914-b77e-6a160a0a5c06_2026-10-11": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "d93e2fef-726e-4dcf-95d8-e8625701acab_2026-10-11": {
+      "minutos": 15,
+      "titularidad": "S"
+    },
+    "54d42bc5-1d21-4d00-afea-0a8929f962de_2026-10-16": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "d2f1ebac-066f-409c-a6d1-c0a45cdee954_2026-10-16": {
+      "minutos": 18,
+      "titularidad": "S"
+    },
+    "2bdda3ea-4c14-44c4-9bba-197d22816d32_2026-10-16": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "5f0c7be3-d906-4bb1-9788-82a94109287e_2026-10-16": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "24c7dc44-6a31-4ecd-b2e3-7c13f0c8e67d_2026-10-16": {
+      "minutos": 9,
+      "titularidad": "S"
+    },
+    "de8c9709-f1a3-43b2-836e-e4b12faccfa9_2026-10-16": {
+      "minutos": 81,
+      "titularidad": "T"
+    },
+    "f2370522-a458-40bc-b7af-788063bc1b81_2026-10-16": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "e910d5be-c87a-4914-b77e-6a160a0a5c06_2026-10-16": {
+      "minutos": 63,
+      "titularidad": "T"
+    },
+    "de8c9709-f1a3-43b2-836e-e4b12faccfa9_2026-11-14": {
+      "minutos": 62,
+      "titularidad": "T"
+    },
+    "f2370522-a458-40bc-b7af-788063bc1b81_2026-11-14": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "e910d5be-c87a-4914-b77e-6a160a0a5c06_2026-11-14": {
+      "minutos": 69,
+      "titularidad": "T"
+    },
+    "d93e2fef-726e-4dcf-95d8-e8625701acab_2026-11-14": {
+      "minutos": 28,
+      "titularidad": "S"
+    },
+    "22221b7a-3581-40f1-9d6f-dbc98a22a8c4_2026-10-04": {
+      "minutos": 17,
+      "titularidad": "S"
+    },
+    "5f0c7be3-d906-4bb1-9788-82a94109287e_2026-10-04": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "2bdda3ea-4c14-44c4-9bba-197d22816d32_2026-10-04": {
+      "minutos": 63,
+      "titularidad": "T"
+    },
+    "e910d5be-c87a-4914-b77e-6a160a0a5c06_2026-10-04": {
+      "minutos": 17,
+      "titularidad": "S"
+    },
+    "98b0633a-766d-4e9f-a414-fe6caaff1216_2026-10-04": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "d2f1ebac-066f-409c-a6d1-c0a45cdee954_2026-10-04": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "761ccd3e-f070-401a-8c64-d8efe5a19601_2026-10-04": {
+      "minutos": 73,
+      "titularidad": "T"
+    },
+    "d93e2fef-726e-4dcf-95d8-e8625701acab_2026-10-04": {
+      "minutos": 17,
+      "titularidad": "S"
+    },
+    "c7e00847-0ee8-4179-9ce9-baeeab36b68f_2026-10-04": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "9658fd9f-9012-443f-a528-14368b8b6436_2026-10-04": {
+      "minutos": 73,
+      "titularidad": "T"
+    },
+    "54d42bc5-1d21-4d00-afea-0a8929f962de_2026-10-04": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "5b2a3f2a-59d4-4acc-9edb-8fad83e23255_2026-10-04": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "f2370522-a458-40bc-b7af-788063bc1b81_2026-10-04": {
+      "minutos": 45,
+      "titularidad": "S"
+    },
+    "98b96ba6-452b-42d0-98a7-46494805f57d_2026-10-04": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "99f7e626-3a56-4713-aa74-cf40457b7f42_2026-10-04": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "de8c9709-f1a3-43b2-836e-e4b12faccfa9_2026-10-04": {
+      "minutos": 73,
+      "titularidad": "T"
+    },
+    "09c711ca-94ef-4e87-bb2b-eac760b560a5_2026-10-04": {
+      "minutos": 45,
+      "titularidad": "S"
+    },
+    "7b9ea804-6620-4222-addc-bd92ed568738_2026-10-04": {
+      "minutos": 27,
+      "titularidad": "S"
+    },
+    "ab298ab8-69cc-4c04-a572-a795f1c9c29d_2026-10-04": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "ab298ab8-69cc-4c04-a572-a795f1c9c29d_2026-11-08": {
+      "minutos": 45,
+      "titularidad": "S"
+    },
+    "7b9ea804-6620-4222-addc-bd92ed568738_2026-11-08": {
+      "minutos": 69,
+      "titularidad": "T"
+    },
+    "761ccd3e-f070-401a-8c64-d8efe5a19601_2026-11-08": {
+      "minutos": 39,
+      "titularidad": "S"
+    },
+    "5b2a3f2a-59d4-4acc-9edb-8fad83e23255_2026-11-08": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "98b96ba6-452b-42d0-98a7-46494805f57d_2026-11-08": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "98b0633a-766d-4e9f-a414-fe6caaff1216_2026-11-08": {
+      "minutos": 45,
+      "titularidad": "S"
+    },
+    "c7e00847-0ee8-4179-9ce9-baeeab36b68f_2026-11-08": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "99f7e626-3a56-4713-aa74-cf40457b7f42_2026-11-08": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "814b1a79-cfb7-4043-b2c6-44373911909e_2026-11-08": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "09c711ca-94ef-4e87-bb2b-eac760b560a5_2026-11-08": {
+      "minutos": 84,
+      "titularidad": "T"
+    },
+    "22221b7a-3581-40f1-9d6f-dbc98a22a8c4_2026-11-08": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "9658fd9f-9012-443f-a528-14368b8b6436_2026-11-08": {
+      "minutos": 84,
+      "titularidad": "T"
+    },
+    "54d42bc5-1d21-4d00-afea-0a8929f962de_2026-11-08": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "d2f1ebac-066f-409c-a6d1-c0a45cdee954_2026-11-08": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "2bdda3ea-4c14-44c4-9bba-197d22816d32_2026-11-08": {
+      "minutos": 51,
+      "titularidad": "T"
+    },
+    "ab298ab8-69cc-4c04-a572-a795f1c9c29d_2026-11-21": {
+      "minutos": 72,
+      "titularidad": "T"
+    },
+    "7b9ea804-6620-4222-addc-bd92ed568738_2026-11-21": {
+      "minutos": 84,
+      "titularidad": "T"
+    },
+    "761ccd3e-f070-401a-8c64-d8efe5a19601_2026-11-21": {
+      "minutos": 89,
+      "titularidad": "T"
+    },
+    "5b2a3f2a-59d4-4acc-9edb-8fad83e23255_2026-11-21": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "98b96ba6-452b-42d0-98a7-46494805f57d_2026-11-21": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "c7e00847-0ee8-4179-9ce9-baeeab36b68f_2026-11-21": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "99f7e626-3a56-4713-aa74-cf40457b7f42_2026-11-21": {
+      "minutos": 84,
+      "titularidad": "T"
+    },
+    "814b1a79-cfb7-4043-b2c6-44373911909e_2026-11-21": {
+      "minutos": 1,
+      "titularidad": "S"
+    },
+    "09c711ca-94ef-4e87-bb2b-eac760b560a5_2026-11-21": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "9658fd9f-9012-443f-a528-14368b8b6436_2026-11-21": {
+      "minutos": 6,
+      "titularidad": "S"
+    },
+    "54d42bc5-1d21-4d00-afea-0a8929f962de_2026-11-21": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "d2f1ebac-066f-409c-a6d1-c0a45cdee954_2026-11-21": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "5f0c7be3-d906-4bb1-9788-82a94109287e_2026-11-21": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "55dfbdf1-9c07-477d-a218-827b7c45a580_2026-11-21": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "24c7dc44-6a31-4ecd-b2e3-7c13f0c8e67d_2026-11-21": {
+      "minutos": 6,
+      "titularidad": "S"
+    },
+    "de8c9709-f1a3-43b2-836e-e4b12faccfa9_2026-11-21": {
+      "minutos": 18,
+      "titularidad": "S"
+    },
+    "f2370522-a458-40bc-b7af-788063bc1b81_2026-11-21": {
+      "minutos": 73,
+      "titularidad": "T"
+    },
+    "e910d5be-c87a-4914-b77e-6a160a0a5c06_2026-11-21": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "d93e2fef-726e-4dcf-95d8-e8625701acab_2026-11-21": {
+      "minutos": 17,
+      "titularidad": "S"
+    },
+    "5f0c7be3-d906-4bb1-9788-82a94109287e_2026-11-08": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "0c98b71d-b2a5-40bb-92bc-412e88c68e9d_2026-11-08": {
+      "minutos": 6,
+      "titularidad": "S"
+    },
+    "24c7dc44-6a31-4ecd-b2e3-7c13f0c8e67d_2026-11-08": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "de8c9709-f1a3-43b2-836e-e4b12faccfa9_2026-11-08": {
+      "minutos": 21,
+      "titularidad": "S"
+    },
+    "f2370522-a458-40bc-b7af-788063bc1b81_2026-11-08": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "e910d5be-c87a-4914-b77e-6a160a0a5c06_2026-11-08": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "d93e2fef-726e-4dcf-95d8-e8625701acab_2026-11-08": {
+      "minutos": 6,
+      "titularidad": "S"
+    },
+    "ab298ab8-69cc-4c04-a572-a795f1c9c29d_2026-10-27": {
+      "minutos": 66,
+      "titularidad": "T"
+    },
+    "7b9ea804-6620-4222-addc-bd92ed568738_2026-10-27": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "761ccd3e-f070-401a-8c64-d8efe5a19601_2026-10-27": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "5b2a3f2a-59d4-4acc-9edb-8fad83e23255_2026-10-27": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "98b96ba6-452b-42d0-98a7-46494805f57d_2026-10-27": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "98b0633a-766d-4e9f-a414-fe6caaff1216_2026-10-27": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "c7e00847-0ee8-4179-9ce9-baeeab36b68f_2026-10-27": {
+      "minutos": 75,
+      "titularidad": "T"
+    },
+    "99f7e626-3a56-4713-aa74-cf40457b7f42_2026-10-27": {
+      "minutos": 83,
+      "titularidad": "T"
+    },
+    "814b1a79-cfb7-4043-b2c6-44373911909e_2026-10-27": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "09c711ca-94ef-4e87-bb2b-eac760b560a5_2026-10-27": {
+      "minutos": 66,
+      "titularidad": "T"
+    },
+    "22221b7a-3581-40f1-9d6f-dbc98a22a8c4_2026-10-27": {
+      "minutos": 24,
+      "titularidad": "S"
+    },
+    "9658fd9f-9012-443f-a528-14368b8b6436_2026-10-27": {
+      "minutos": 24,
+      "titularidad": "S"
+    },
+    "54d42bc5-1d21-4d00-afea-0a8929f962de_2026-10-27": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "d2f1ebac-066f-409c-a6d1-c0a45cdee954_2026-10-27": {
+      "minutos": 7,
+      "titularidad": "S"
+    },
+    "2bdda3ea-4c14-44c4-9bba-197d22816d32_2026-10-27": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "5f0c7be3-d906-4bb1-9788-82a94109287e_2026-10-27": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "0c98b71d-b2a5-40bb-92bc-412e88c68e9d_2026-10-27": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "24c7dc44-6a31-4ecd-b2e3-7c13f0c8e67d_2026-10-27": {
+      "minutos": 15,
+      "titularidad": "S"
+    },
+    "f2370522-a458-40bc-b7af-788063bc1b81_2026-10-27": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "e910d5be-c87a-4914-b77e-6a160a0a5c06_2026-10-27": {
+      "minutos": 24,
+      "titularidad": "S"
+    },
+    "d93e2fef-726e-4dcf-95d8-e8625701acab_2026-10-27": {
+      "minutos": 66,
+      "titularidad": "T"
+    },
+    "ab298ab8-69cc-4c04-a572-a795f1c9c29d_2026-10-23": {
+      "minutos": 4,
+      "titularidad": "S"
+    },
+    "7b9ea804-6620-4222-addc-bd92ed568738_2026-10-23": {
+      "minutos": 78,
+      "titularidad": "T"
+    },
+    "761ccd3e-f070-401a-8c64-d8efe5a19601_2026-10-23": {
+      "minutos": 12,
+      "titularidad": "S"
+    },
+    "5b2a3f2a-59d4-4acc-9edb-8fad83e23255_2026-10-23": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "98b96ba6-452b-42d0-98a7-46494805f57d_2026-10-23": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "98b0633a-766d-4e9f-a414-fe6caaff1216_2026-10-23": {
+      "minutos": 86,
+      "titularidad": "T"
+    },
+    "c7e00847-0ee8-4179-9ce9-baeeab36b68f_2026-10-23": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "99f7e626-3a56-4713-aa74-cf40457b7f42_2026-10-23": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "814b1a79-cfb7-4043-b2c6-44373911909e_2026-10-23": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "09c711ca-94ef-4e87-bb2b-eac760b560a5_2026-10-23": {
+      "minutos": 28,
+      "titularidad": "S"
+    },
+    "22221b7a-3581-40f1-9d6f-dbc98a22a8c4_2026-10-23": {
+      "minutos": 4,
+      "titularidad": "S"
+    },
+    "9658fd9f-9012-443f-a528-14368b8b6436_2026-10-23": {
+      "minutos": 78,
+      "titularidad": "T"
+    },
+    "54d42bc5-1d21-4d00-afea-0a8929f962de_2026-10-23": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "d2f1ebac-066f-409c-a6d1-c0a45cdee954_2026-10-23": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "2bdda3ea-4c14-44c4-9bba-197d22816d32_2026-10-23": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "5f0c7be3-d906-4bb1-9788-82a94109287e_2026-10-23": {
+      "minutos": 90,
+      "titularidad": "T"
+    },
+    "0c98b71d-b2a5-40bb-92bc-412e88c68e9d_2026-10-23": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "24c7dc44-6a31-4ecd-b2e3-7c13f0c8e67d_2026-10-23": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "de8c9709-f1a3-43b2-836e-e4b12faccfa9_2026-10-23": {
+      "minutos": 62,
+      "titularidad": "T"
+    },
+    "f2370522-a458-40bc-b7af-788063bc1b81_2026-10-23": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "e910d5be-c87a-4914-b77e-6a160a0a5c06_2026-10-23": {
+      "minutos": 86,
+      "titularidad": "T"
+    },
+    "d93e2fef-726e-4dcf-95d8-e8625701acab_2026-10-23": {
+      "minutos": 12,
+      "titularidad": "S"
+    },
+    "65361137-e803-4ee7-81e2-cffe149ad3ac_2026-10-04": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "24c7dc44-6a31-4ecd-b2e3-7c13f0c8e67d_2026-10-04": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "0c98b71d-b2a5-40bb-92bc-412e88c68e9d_2026-10-04": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "814b1a79-cfb7-4043-b2c6-44373911909e_2026-10-04": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "65361137-e803-4ee7-81e2-cffe149ad3ac_2026-10-16": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "d93e2fef-726e-4dcf-95d8-e8625701acab_2026-10-16": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "0c98b71d-b2a5-40bb-92bc-412e88c68e9d_2026-10-16": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "22221b7a-3581-40f1-9d6f-dbc98a22a8c4_2026-10-16": {
+      "minutos": 0,
+      "titularidad": ""
+    },
+    "09c8253e-6341-4afa-99c8-9e1fd4e6da9d_2026-10-16": {
+      "minutos": 0,
+      "titularidad": ""
+    }
+  },
+  "updatedAt": "2026-12-01T08:46:36.206Z"
+}
