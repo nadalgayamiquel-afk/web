@@ -364,6 +364,22 @@ export function removeBlockFromBloquesMap(
   return next;
 }
 
+export function setBlockInBloquesMap(
+  map: Record<string, EventoBloque>,
+  dayId: string,
+  fecha: string | undefined,
+  slotIdx: number,
+  block: EventoBloque
+): Record<string, EventoBloque> {
+  const next = { ...map };
+  next[`${dayId}_slot_${slotIdx}`] = block;
+  if (fecha) {
+    next[`${fecha}_slot_${slotIdx}`] = block;
+    next[`day_${fecha}_slot_${slotIdx}`] = block;
+  }
+  return next;
+}
+
 export function getMatchResultStatus(
   d: SesionDia,
   eventBlocksMap?: Record<string, EventoBloque>
@@ -1350,20 +1366,18 @@ export function CalendarGrid({
   } | null>(null);
 
   const handlePlayerDisponibilidadUpdate = async (jugadorId: string, sesionDiaId: string, value: string) => {
+    pushUndoSnapshot();
     const key = `${jugadorId}_${sesionDiaId}`;
-    const previousVal = estadosMap[key] || "D";
-    const targetDia = days.find((d) => d.id === sesionDiaId);
-    setEstadosMap((prev) => {
-      const next = { ...prev, [key]: value };
-      if (targetDia?.fecha) next[`${jugadorId}_${targetDia.fecha}`] = value;
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem("disponibilidad_map_v1", JSON.stringify(next));
-          window.dispatchEvent(new CustomEvent("disponibilidad_updated"));
-        } catch (e) {}
-      }
-      return next;
-    });
+    const previousVal = estadosRef.current[key] || "D";
+    const targetDia = daysRef.current.find((d) => d.id === sesionDiaId);
+    const nextEstados = { ...estadosRef.current, [key]: value };
+    if (targetDia?.fecha) nextEstados[`${jugadorId}_${targetDia.fecha}`] = value;
+    estadosRef.current = nextEstados;
+    setEstadosMap(nextEstados);
+    if (typeof window !== "undefined") {
+      safeLocalStorageSet("disponibilidad_map_v1", JSON.stringify(nextEstados));
+      window.dispatchEvent(new CustomEvent("disponibilidad_updated"));
+    }
     try {
       await updateEstadoDiarioJugador(jugadorId, sesionDiaId, value || null);
     } catch (err) {
@@ -2229,23 +2243,89 @@ export function CalendarGrid({
     return {};
   });
 
+  const eventosBloquesRef = useRef<Record<string, EventoBloque>>(eventosBloquesMap);
+  useEffect(() => { eventosBloquesRef.current = eventosBloquesMap; }, [eventosBloquesMap]);
+
+  const estadosRef = useRef<Record<string, string>>(estadosMap);
+  useEffect(() => { estadosRef.current = estadosMap; }, [estadosMap]);
+
+  const dirtyBlockKeysRef = useRef<Set<string>>(new Set());
+  const hasUnsavedChangesRef = useRef<boolean>(false);
+  const isSelfStorageSyncRef = useRef<boolean>(false);
+
+  const safeLocalStorageSet = useCallback((key: string, value: string) => {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem(key, value);
+    } catch (e) {
+      // Si se supera la cuota de localStorage (5MB), liberar claves duplicadas obsoletas y reintentar
+      try {
+        const legacyKeys = [
+          "planificacion_days_v1",
+          "planificacion_days_v2",
+          "planificacion_days_v3",
+          "planificacion_days_v4",
+          "eventos_bloques_map_v1",
+          "eventos_bloques_map_v2",
+          "eventos_bloques_map_v3",
+          "eventos_bloques_map_v4",
+        ];
+        legacyKeys.forEach((lk) => {
+          if (lk !== key) {
+            try { localStorage.removeItem(lk); } catch {}
+          }
+        });
+        localStorage.setItem(key, value);
+      } catch (err2) {
+        console.warn("No se pudo persistir en localStorage:", key, err2);
+      }
+    }
+  }, []);
+
+  const commitBloquesMapToStateAndStorage = useCallback((next: Record<string, EventoBloque>, dispatchEvents = true) => {
+    eventosBloquesRef.current = next;
+    setEventosBloquesMap(next);
+    if (typeof window !== "undefined") {
+      safeLocalStorageSet("eventos_bloques_map_v5", JSON.stringify(next));
+      if (dispatchEvents) {
+        isSelfStorageSyncRef.current = true;
+        window.dispatchEvent(new Event("eventos_bloques_updated"));
+        window.dispatchEvent(new Event("storage"));
+        setTimeout(() => {
+          isSelfStorageSyncRef.current = false;
+        }, 0);
+      }
+    }
+  }, [safeLocalStorageSet]);
+
   useEffect(() => {
     if (initialBloques && Object.keys(initialBloques).length > 0) {
-      setEventosBloquesMap((prev) => ({ ...prev, ...(initialBloques as Record<string, EventoBloque>) }));
+      setEventosBloquesMap((prev) => {
+        const next = { ...prev };
+        Object.entries(initialBloques as Record<string, EventoBloque>).forEach(([k, v]) => {
+          const match = k.match(/^(?:day_|ev_)?(.+)_slot_(\d+)$/);
+          const dirtyId = match ? `${match[1]}_${match[2]}` : "";
+          const blockDirtyId = v?.day_id && v?.slot !== undefined ? `${v.day_id}_${v.slot}` : "";
+          if ((dirtyId && dirtyBlockKeysRef.current.has(dirtyId)) || (blockDirtyId && dirtyBlockKeysRef.current.has(blockDirtyId))) {
+            return;
+          }
+          next[k] = v;
+        });
+        eventosBloquesRef.current = next;
+        return next;
+      });
     }
   }, [initialBloques]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      try {
-        localStorage.setItem("eventos_bloques_map_v5", JSON.stringify(eventosBloquesMap));
-      } catch (e) {}
+      safeLocalStorageSet("eventos_bloques_map_v5", JSON.stringify(eventosBloquesMap));
     }
-  }, [eventosBloquesMap]);
+  }, [eventosBloquesMap, safeLocalStorageSet]);
 
   useEffect(() => {
     pruneStaleFutureLocalStorage();
-    // 1. Cargar BBDD
+    // 1. Cargar BBDD sin pisar ediciones locales aún pendientes de guardado
     getEventosBloquesBBDD().then((dbData) => {
       if (dbData && Object.keys(dbData).length > 0) {
         const dateMap = new Map<string, string>();
@@ -2261,10 +2341,24 @@ export function CalendarGrid({
         });
         setEventosBloquesMap((prev) => {
           const next = { ...cleanDbData };
+          if (dirtyBlockKeysRef.current.size > 0 || hasUnsavedChangesRef.current) {
+            Object.entries(prev).forEach(([k, val]) => {
+              const match = k.match(/^(?:day_|ev_)?(.+)_slot_(\d+)$/);
+              const ref1 = match ? `${match[1]}_${match[2]}` : "";
+              const ref2 = val?.day_id && val?.slot !== undefined ? `${val.day_id}_${val.slot}` : "";
+              const ref3 = val?.fecha && val?.slot !== undefined ? `${val.fecha}_${val.slot}` : "";
+              if (
+                dirtyBlockKeysRef.current.has(ref1) ||
+                dirtyBlockKeysRef.current.has(ref2) ||
+                dirtyBlockKeysRef.current.has(ref3)
+              ) {
+                next[k] = val;
+              }
+            });
+          }
+          eventosBloquesRef.current = next;
           if (typeof window !== "undefined") {
-            try {
-              localStorage.setItem("eventos_bloques_map_v5", JSON.stringify(next));
-            } catch (e) {}
+            safeLocalStorageSet("eventos_bloques_map_v5", JSON.stringify(next));
           }
           return next;
         });
@@ -2274,6 +2368,8 @@ export function CalendarGrid({
 
   useEffect(() => {
     const syncFromStorage = () => {
+      // Ignorar eventos sintéticos disparados por este mismo componente para no pisar estado en memoria
+      if (isSelfStorageSyncRef.current) return;
       if (typeof window !== "undefined") {
         try {
           const saved = localStorage.getItem("eventos_bloques_map_v5");
@@ -2281,7 +2377,19 @@ export function CalendarGrid({
             const parsed = JSON.parse(saved);
             setEventosBloquesMap((prev) => {
               if (JSON.stringify(prev) !== JSON.stringify(parsed)) {
-                return parsed;
+                const merged = { ...parsed };
+                if (dirtyBlockKeysRef.current.size > 0) {
+                  Object.entries(prev).forEach(([k, val]) => {
+                    const match = k.match(/^(?:day_|ev_)?(.+)_slot_(\d+)$/);
+                    const ref1 = match ? `${match[1]}_${match[2]}` : "";
+                    const ref2 = val?.day_id && val?.slot !== undefined ? `${val.day_id}_${val.slot}` : "";
+                    if (dirtyBlockKeysRef.current.has(ref1) || dirtyBlockKeysRef.current.has(ref2)) {
+                      merged[k] = val;
+                    }
+                  });
+                }
+                eventosBloquesRef.current = merged;
+                return merged;
               }
               return prev;
             });
@@ -2309,6 +2417,9 @@ export function CalendarGrid({
     }
     return clean;
   });
+
+  const playerEventsRef = useRef<Record<string, string>>(playerEventsMap);
+  useEffect(() => { playerEventsRef.current = playerEventsMap; }, [playerEventsMap]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -2530,7 +2641,13 @@ export function CalendarGrid({
   };
 
   const pasteEventRange = (startR: number, startD: number, clipboardText?: string) => {
-    const newMapUpdates: Record<string, EventoBloque> = {};
+    if (eventClipboardMatrix.length === 0 && !(clipboardText && clipboardText.trim())) {
+      return;
+    }
+    pushUndoSnapshot();
+
+    let nextBloquesMap: Record<string, EventoBloque> = { ...(eventosBloquesRef.current || {}) };
+    const blocksToSave = new Map<string, EventoBloque>();
     const newPlayerEventsUpdates: Record<string, string> = {};
     let updated = false;
 
@@ -2549,7 +2666,7 @@ export function CalendarGrid({
             if (!targetDay) return;
 
             const correctedVal = autoCorrectEventoTipo(srcBlock.tipo, tiposEventoConfig);
-            handleCellUpdate(targetDay.id, "evento", correctedVal);
+            handleCellUpdate(targetDay.id, "evento", correctedVal, nextBloquesMap, { skipHistory: true });
             updated = true;
           });
         } else if (rowKey && rowKey.startsWith("evento_")) {
@@ -2564,7 +2681,6 @@ export function CalendarGrid({
             const srcDayId = srcBlock.day_id || srcBlock.fecha;
             const srcCode = srcBlock.tipo.trim();
 
-            const targetKey = `${targetDay.id}_slot_${slotIdx}`;
             const correctedVal = autoCorrectEventoTipo(srcBlock.tipo, tiposEventoConfig);
             const pastedBlock: EventoBloque = {
               ...srcBlock,
@@ -2575,26 +2691,31 @@ export function CalendarGrid({
               tipo: correctedVal,
             };
 
-            newMapUpdates[targetKey] = pastedBlock;
+            if (correctedVal && correctedVal.trim()) {
+              nextBloquesMap = setBlockInBloquesMap(nextBloquesMap, targetDay.id, targetDay.fecha, slotIdx, pastedBlock);
+            } else {
+              nextBloquesMap = removeBlockFromBloquesMap(nextBloquesMap, targetDay.id, targetDay.fecha, slotIdx);
+            }
+            blocksToSave.set(`${targetDay.id}_${slotIdx}`, pastedBlock);
             updated = true;
 
             // COPIAR ASIGNACIÓN DE JUGADORES CONVOCADOS DESDE EL DÍA/EVENTO ORIGEN AL DÍA/EVENTO DESTINO
             if (srcCode && srcDayId) {
+              const livePE = playerEventsRef.current || {};
               jugadoresList.forEach((j) => {
                 const srcKey1 = `${j.id}_${srcDayId}`;
                 const srcKey2 = `${j.id}_${srcBlock.fecha}`;
-                const srcAssigned = playerEventsMap[srcKey1] !== undefined ? playerEventsMap[srcKey1] : playerEventsMap[srcKey2];
+                const srcAssigned = livePE[srcKey1] !== undefined ? livePE[srcKey1] : livePE[srcKey2];
 
                 if (srcAssigned !== undefined && srcAssigned !== null && srcAssigned.trim() !== "") {
                   const codes = srcAssigned.split(",").map((c) => c.trim().toLowerCase());
                   if (codes.some((c) => c === srcCode.toLowerCase() || srcCode.toLowerCase().startsWith(c))) {
-                    // El jugador está convocado en el evento origen -> Copiar asignación al día de destino
                     const targetPlayerKey1 = `${j.id}_${targetDay.id}`;
                     const targetPlayerKey2 = `${j.id}_${targetDay.fecha}`;
 
                     const existingTargetStr = newPlayerEventsUpdates[targetPlayerKey1] !== undefined
                       ? newPlayerEventsUpdates[targetPlayerKey1]
-                      : playerEventsMap[targetPlayerKey1] || playerEventsMap[targetPlayerKey2] || "";
+                      : livePE[targetPlayerKey1] || livePE[targetPlayerKey2] || "";
 
                     let targetCodes = existingTargetStr ? existingTargetStr.split(",").map((c) => c.trim()).filter(Boolean) : [];
                     if (!targetCodes.some((c) => c.toLowerCase() === correctedVal.toLowerCase())) {
@@ -2611,7 +2732,7 @@ export function CalendarGrid({
 
             if (slotIdx < 6) {
               const exactKey = `evento_${slotIdx + 1}` as keyof SesionDia;
-              handleCellUpdate(targetDay.id, exactKey, correctedVal);
+              handleCellUpdate(targetDay.id, exactKey, correctedVal, nextBloquesMap, { skipBloqueSave: true, skipHistory: true });
             }
           });
         }
@@ -2636,7 +2757,7 @@ export function CalendarGrid({
             if (!targetDay) return;
 
             const correctedVal = autoCorrectEventoTipo(colVal, tiposEventoConfig);
-            handleCellUpdate(targetDay.id, "evento", correctedVal);
+            handleCellUpdate(targetDay.id, "evento", correctedVal, nextBloquesMap, { skipHistory: true });
             updated = true;
           });
         } else if (rowKey && rowKey.startsWith("evento_")) {
@@ -2649,7 +2770,7 @@ export function CalendarGrid({
             if (!targetDay) return;
 
             const targetKey = `${targetDay.id}_slot_${slotIdx}`;
-            const existing = eventosBloquesMap[targetKey] || {
+            const existing = nextBloquesMap[targetKey] || nextBloquesMap[`${targetDay.fecha}_slot_${slotIdx}`] || {
               id: `ev_${targetDay.id}_${slotIdx}`,
               day_id: targetDay.id,
               fecha: targetDay.fecha,
@@ -2667,18 +2788,27 @@ export function CalendarGrid({
             const correctedVal = autoCorrectEventoTipo(colVal, tiposEventoConfig);
             const pastedBlock: EventoBloque = {
               ...existing,
+              day_id: targetDay.id,
+              fecha: targetDay.fecha,
+              slot: slotIdx,
               tipo: correctedVal,
             };
 
-            newMapUpdates[targetKey] = pastedBlock;
+            if (correctedVal && correctedVal.trim()) {
+              nextBloquesMap = setBlockInBloquesMap(nextBloquesMap, targetDay.id, targetDay.fecha, slotIdx, pastedBlock);
+            } else {
+              nextBloquesMap = removeBlockFromBloquesMap(nextBloquesMap, targetDay.id, targetDay.fecha, slotIdx);
+            }
+            blocksToSave.set(`${targetDay.id}_${slotIdx}`, pastedBlock);
             updated = true;
 
             // COPIAR TAMBIÉN ASIGNACIÓN DE JUGADORES CONVOCADOS AL PEGAR TEXTO DE EVENTO
             const cleanSourceCode = correctedVal.trim();
             if (cleanSourceCode) {
+              const livePE = playerEventsRef.current || {};
               jugadoresList.forEach((j) => {
                 let foundAssignedCode = false;
-                Object.entries(playerEventsMap).forEach(([pKey, assignedStr]) => {
+                Object.entries(livePE).forEach(([pKey, assignedStr]) => {
                   if (pKey.startsWith(`${j.id}_`) && assignedStr && assignedStr.trim() !== "") {
                     const codes = assignedStr.split(",").map((c) => c.trim().toLowerCase());
                     if (codes.some((c) => c === cleanSourceCode.toLowerCase() || cleanSourceCode.toLowerCase().startsWith(c))) {
@@ -2693,7 +2823,7 @@ export function CalendarGrid({
 
                   const existingTargetStr = newPlayerEventsUpdates[targetPlayerKey1] !== undefined
                     ? newPlayerEventsUpdates[targetPlayerKey1]
-                    : playerEventsMap[targetPlayerKey1] || playerEventsMap[targetPlayerKey2] || "";
+                    : livePE[targetPlayerKey1] || livePE[targetPlayerKey2] || "";
 
                   let targetCodes = existingTargetStr ? existingTargetStr.split(",").map((c) => c.trim()).filter(Boolean) : [];
                   if (!targetCodes.some((c) => c.toLowerCase() === cleanSourceCode.toLowerCase())) {
@@ -2709,7 +2839,7 @@ export function CalendarGrid({
 
             if (slotIdx < 6) {
               const exactKey = `evento_${slotIdx + 1}` as keyof SesionDia;
-              handleCellUpdate(targetDay.id, exactKey, correctedVal);
+              handleCellUpdate(targetDay.id, exactKey, correctedVal, nextBloquesMap, { skipBloqueSave: true, skipHistory: true });
             }
           });
         }
@@ -2736,37 +2866,31 @@ export function CalendarGrid({
     }
 
     if (updated) {
-      if (Object.keys(newMapUpdates).length > 0) {
-        setEventosBloquesMap((prev) => {
-          const next = { ...prev, ...newMapUpdates };
-          if (typeof window !== "undefined") {
-            try {
-              localStorage.setItem("eventos_bloques_map_v5", JSON.stringify(next));
-              window.dispatchEvent(new Event("eventos_bloques_updated"));
-              window.dispatchEvent(new Event("storage"));
-            } catch (e) {}
-          }
-          return next;
+      if (blocksToSave.size > 0) {
+        commitBloquesMapToStateAndStorage(nextBloquesMap);
+        blocksToSave.forEach((blk) => {
+          saveSingleBloqueBBDD({
+            dayId: blk.day_id,
+            fecha: blk.fecha,
+            slot: blk.slot,
+            block: blk.tipo && blk.tipo.trim() ? blk : { tipo: "" },
+          }).catch(console.error);
         });
       }
       if (Object.keys(newPlayerEventsUpdates).length > 0) {
-        setPlayerEventsMap((prev) => {
-          const next = { ...prev, ...newPlayerEventsUpdates };
-          if (typeof window !== "undefined") {
-            try {
-              localStorage.setItem("player_events_map_v1", JSON.stringify(next));
-              window.dispatchEvent(new Event("player_events_updated"));
-              window.dispatchEvent(new Event("storage"));
-            } catch (e) {}
-          }
-          return next;
-        });
+        const nextPE = { ...(playerEventsRef.current || {}), ...newPlayerEventsUpdates };
+        playerEventsRef.current = nextPE;
+        setPlayerEventsMap(nextPE);
+        safeLocalStorageSet("player_events_map_v1", JSON.stringify(nextPE));
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("player_events_updated"));
+        }
 
         const rowsToSave: Array<{ jugador_id: string; fecha: string; evento_asignado: string | null }> = [];
         Object.entries(newPlayerEventsUpdates).forEach(([k, val]) => {
           const [jId, dIdOrFecha] = k.split("_");
           if (jId && dIdOrFecha) {
-            const dayObj = days.find((d) => d.id === dIdOrFecha || d.fecha === dIdOrFecha);
+            const dayObj = (daysRef.current || []).find((d) => d.id === dIdOrFecha || d.fecha === dIdOrFecha);
             const fecha = dayObj?.fecha || dIdOrFecha;
             if (/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
               rowsToSave.push({ jugador_id: jId, fecha, evento_asignado: val || null });
@@ -2804,16 +2928,42 @@ export function CalendarGrid({
   ) => {
     const key = `${dayId}_slot_${slotIdx}`;
     const keyFecha = `${fecha}_slot_${slotIdx}`;
+    const currentMap = eventosBloquesRef.current || {};
+    const existing = currentMap[key] || currentMap[keyFecha] || currentMap[`day_${fecha}_slot_${slotIdx}`] || {
+      id: `ev_${dayId}_${slotIdx}`,
+      day_id: dayId,
+      fecha,
+      slot: slotIdx,
+      tipo: "",
+      hora: "",
+      lugar: "",
+      duracion: "",
+      orientacion: "",
+      carga: "",
+      comentario: "",
+      num_jugadores: "",
+    };
+
+    // No registrar entrada vacía en historial ni ensuciar si el valor no cambió
+    const prevFieldVal = String((existing as any)[fieldKey] ?? "");
+    if (prevFieldVal === String(value ?? "") && fieldKey !== "tipo") {
+      return;
+    }
+
+    pushUndoSnapshot(`block:${dayId}:${slotIdx}:${fieldKey}`);
+    const oldType = (existing.tipo || "").trim();
+
     setHasUnsavedChanges(true);
+    hasUnsavedChangesRef.current = true;
+    const blockTimerKey = `${dayId}_${slotIdx}`;
+    dirtyBlockKeysRef.current.add(blockTimerKey);
+    if (fecha) dirtyBlockKeysRef.current.add(`${fecha}_${slotIdx}`);
 
-    let currentBlockSnapshot: EventoBloque | null = null;
+    let newBlock: EventoBloque = { ...existing, day_id: dayId, fecha, slot: slotIdx, [fieldKey]: value };
 
-    setEventosBloquesMap((prev) => {
-      const existing = prev[key] || prev[keyFecha] || {
-        id: `ev_${dayId}_${slotIdx}`,
-        day_id: dayId,
-        fecha,
-        slot: slotIdx,
+    if (fieldKey === "tipo" && (!value || value.trim() === "")) {
+      newBlock = {
+        ...newBlock,
         tipo: "",
         hora: "",
         lugar: "",
@@ -2822,70 +2972,37 @@ export function CalendarGrid({
         carga: "",
         comentario: "",
         num_jugadores: "",
+        competicion: "",
       };
-      let newBlock = { ...existing, [fieldKey]: value };
+    }
 
-      if (fieldKey === "tipo" && (!value || value.trim() === "")) {
-        newBlock = {
-          ...newBlock,
-          tipo: "",
-          hora: "",
-          lugar: "",
-          duracion: "",
-          orientacion: "",
-          carga: "",
-          comentario: "",
-          num_jugadores: "",
-          competicion: "",
-        };
-      }
-
-      // Si se escribe o selecciona directamente VD con orientación (ej. "VD ABP" o "VD RIVAL")
-      if (fieldKey === "tipo" && typeof value === "string") {
-        const valUpper = value.trim().toUpperCase();
-        if (/^(?:VD|VIDEO|VÍDEO)\s+(.+)$/i.test(valUpper)) {
-          const match = valUpper.match(/^(?:VD|VIDEO|VÍDEO)\s+(.+)$/i);
-          if (match && match[1]) {
-            newBlock.tipo = "VD";
-            newBlock.orientacion = match[1].trim();
-          }
+    // Si se escribe o selecciona directamente VD con orientación (ej. "VD ABP" o "VD RIVAL")
+    if (fieldKey === "tipo" && typeof value === "string") {
+      const valUpper = value.trim().toUpperCase();
+      if (/^(?:VD|VIDEO|VÍDEO)\s+(.+)$/i.test(valUpper)) {
+        const match = valUpper.match(/^(?:VD|VIDEO|VÍDEO)\s+(.+)$/i);
+        if (match && match[1]) {
+          newBlock.tipo = "VD";
+          newBlock.orientacion = match[1].trim();
         }
       }
+    }
 
-      // Si se asigna un evento de Partido (Pa, PA, PaAm, PL, PV, etc.), preguntar por Competición y Jornada / Fase
-      if (fieldKey === "tipo" && isMatchCode(value)) {
-        setTimeout(() => {
-          openPaConfigModal(dayId, fecha, slotIdx);
-        }, 120);
-      }
+    // Si se asigna un evento de Partido (Pa, PA, PaAm, PL, PV, etc.), preguntar por Competición y Jornada / Fase
+    if (fieldKey === "tipo" && isMatchCode(value)) {
+      setTimeout(() => {
+        openPaConfigModal(dayId, fecha, slotIdx);
+      }, 120);
+    }
 
-      currentBlockSnapshot = newBlock;
+    const isCleared = fieldKey === "tipo" && (!value || value.trim() === "");
+    const updatedMap = isCleared
+      ? removeBlockFromBloquesMap(currentMap, dayId, fecha, slotIdx)
+      : setBlockInBloquesMap(currentMap, dayId, fecha, slotIdx, newBlock);
 
-      const isCleared = fieldKey === "tipo" && (!value || value.trim() === "");
-      let updatedMap: Record<string, EventoBloque>;
-      if (isCleared) {
-        updatedMap = removeBlockFromBloquesMap(prev, dayId, fecha, slotIdx);
-      } else {
-        updatedMap = {
-          ...prev,
-          [key]: newBlock,
-          [keyFecha]: newBlock,
-        };
-      }
-
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem("eventos_bloques_map_v5", JSON.stringify(updatedMap));
-          window.dispatchEvent(new Event("eventos_bloques_updated"));
-          window.dispatchEvent(new Event("storage"));
-        } catch (e) {}
-      }
-
-      return updatedMap;
-    });
+    commitBloquesMapToStateAndStorage(updatedMap);
 
     // Guardado dedicado e hiperrápido de este bloque específico en Supabase (sin volcar toda la BBDD)
-    const blockTimerKey = `${dayId}_${slotIdx}`;
     const existingBlockTimer = blockSaveDebounceRef.current.get(blockTimerKey);
     if (existingBlockTimer) clearTimeout(existingBlockTimer);
 
@@ -2893,8 +3010,11 @@ export function CalendarGrid({
       blockTimerKey,
       setTimeout(async () => {
         try {
-          const isCleared = fieldKey === "tipo" && (!value || value.trim() === "");
-          if (isCleared) {
+          const latestMap = eventosBloquesRef.current || {};
+          const latestBlock = latestMap[key] || latestMap[keyFecha] || latestMap[`day_${fecha}_slot_${slotIdx}`];
+          const shouldDelete = !latestBlock || !latestBlock.tipo || !latestBlock.tipo.trim();
+
+          if (shouldDelete) {
             await saveSingleBloqueBBDD({
               dayId,
               fecha,
@@ -2902,44 +3022,34 @@ export function CalendarGrid({
               block: { tipo: "" },
             });
           } else {
-            let blockToSave = currentBlockSnapshot;
-            if (typeof window !== "undefined") {
-              try {
-                const raw = localStorage.getItem("eventos_bloques_map_v5");
-                if (raw) {
-                  const parsed = JSON.parse(raw);
-                  if (parsed[key] || parsed[keyFecha]) {
-                    blockToSave = parsed[key] || parsed[keyFecha];
-                  }
-                }
-              } catch (e) {}
-            }
-            if (!blockToSave) {
-              blockToSave = eventosBloquesMap[key] || eventosBloquesMap[keyFecha];
-            }
-            if (blockToSave && blockToSave.tipo && blockToSave.tipo.trim()) {
-              await saveSingleBloqueBBDD({
-                dayId,
-                fecha,
-                slot: slotIdx,
-                block: blockToSave,
-              });
-            }
+            await saveSingleBloqueBBDD({
+              dayId,
+              fecha,
+              slot: slotIdx,
+              block: latestBlock,
+            });
+          }
+          blockSaveDebounceRef.current.delete(blockTimerKey);
+          dirtyBlockKeysRef.current.delete(blockTimerKey);
+          if (fecha) dirtyBlockKeysRef.current.delete(`${fecha}_${slotIdx}`);
+          if (blockSaveDebounceRef.current.size === 0 && daySaveDebounceRef.current.size === 0) {
+            setHasUnsavedChanges(false);
+            hasUnsavedChangesRef.current = false;
+            setLastSavedTime(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
           }
         } catch (err: any) {
           console.error("Error guardando bloque en BBDD:", err?.message || err);
         }
-      }, 500)
+      }, 450)
     );
 
     if (fieldKey === "tipo") {
-      const oldType = (eventosBloquesMap[key]?.tipo || eventosBloquesMap[keyFecha]?.tipo || "").trim();
       const newType = value.trim();
 
-      // Sincronizar slot en días si aplica (una sola vez)
+      // Sincronizar slot en días si aplica (una sola vez, sin duplicar escritura de bloque)
       if (slotIdx < 6) {
         const eventoKey = `evento_${slotIdx + 1}` as keyof SesionDia;
-        handleCellUpdate(dayId, eventoKey, value);
+        handleCellUpdate(dayId, eventoKey, value, updatedMap, { skipBloqueSave: true });
       }
 
       // SI SE HA BORRADO O MODIFICADO EL TIPO DE EVENTO:
@@ -3062,6 +3172,7 @@ export function CalendarGrid({
   const [isSavingBBDD, setIsSavingBBDD] = useState<boolean>(false);
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
+  useEffect(() => { hasUnsavedChangesRef.current = hasUnsavedChanges; }, [hasUnsavedChanges]);
   const [pendingChangeCount, setPendingChangeCount] = useState<number>(0);
   const [saveStatusMsg, setSaveStatusMsg] = useState<string | null>(null);
 
@@ -3180,6 +3291,228 @@ export function CalendarGrid({
   const daysRef = useRef<SesionDia[]>(days);
   useEffect(() => { daysRef.current = days; }, [days]);
 
+  // Historial Deshacer / Rehacer
+  type CalendarHistoryEntry = {
+    days: SesionDia[];
+    eventosBloquesMap: Record<string, EventoBloque>;
+    estadosMap: Record<string, string>;
+    playerEventsMap: Record<string, string>;
+  };
+
+  const undoStackRef = useRef<CalendarHistoryEntry[]>([]);
+  const redoStackRef = useRef<CalendarHistoryEntry[]>([]);
+  const lastUndoGroupRef = useRef<{ key: string; ts: number }>({ key: "", ts: 0 });
+  const [historyMeta, setHistoryMeta] = useState<{ canUndo: boolean; canRedo: boolean; undoCount: number; redoCount: number }>({
+    canUndo: false,
+    canRedo: false,
+    undoCount: 0,
+    redoCount: 0,
+  });
+
+  const syncHistoryMeta = useCallback(() => {
+    setHistoryMeta({
+      canUndo: undoStackRef.current.length > 0,
+      canRedo: redoStackRef.current.length > 0,
+      undoCount: undoStackRef.current.length,
+      redoCount: redoStackRef.current.length,
+    });
+  }, []);
+
+  const cloneHistorySnapshot = useCallback((): CalendarHistoryEntry => {
+    const clonedBloques: Record<string, EventoBloque> = {};
+    Object.entries(eventosBloquesRef.current || {}).forEach(([k, v]) => {
+      if (v) clonedBloques[k] = { ...v };
+    });
+    return {
+      days: (daysRef.current || []).map((d) => ({ ...d })),
+      eventosBloquesMap: clonedBloques,
+      estadosMap: { ...(estadosRef.current || {}) },
+      playerEventsMap: { ...(playerEventsRef.current || {}) },
+    };
+  }, []);
+
+  const pushUndoSnapshot = useCallback((groupKey?: string) => {
+    const now = Date.now();
+    if (groupKey && lastUndoGroupRef.current.key === groupKey && now - lastUndoGroupRef.current.ts < 900) {
+      lastUndoGroupRef.current.ts = now;
+      return;
+    }
+    lastUndoGroupRef.current = { key: groupKey || "", ts: now };
+    const snap = cloneHistorySnapshot();
+    undoStackRef.current = [...undoStackRef.current.slice(-39), snap];
+    redoStackRef.current = [];
+    syncHistoryMeta();
+  }, [cloneHistorySnapshot, syncHistoryMeta]);
+
+  const persistHistoryDiffToBBDD = useCallback(async (prevSnap: CalendarHistoryEntry, nextSnap: CalendarHistoryEntry) => {
+    try {
+      // 1. Diff bloques de eventos
+      const extractCanonicalBlocks = (bloquesMap: Record<string, EventoBloque>) => {
+        const res = new Map<string, { dayId: string; fecha: string; slot: number; block: EventoBloque }>();
+        const daysById = new Map<string, SesionDia>();
+        const daysByFecha = new Map<string, SesionDia>();
+        (nextSnap.days || []).forEach((d) => {
+          if (d.id) daysById.set(d.id, d);
+          if (d.fecha) daysByFecha.set(d.fecha, d);
+        });
+        Object.entries(bloquesMap || {}).forEach(([k, blk]) => {
+          if (!blk) return;
+          const m = k.match(/^(?:day_|ev_)?(.+)_slot_(\d+)$/);
+          const slot = blk.slot !== undefined ? blk.slot : (m ? parseInt(m[2], 10) : -1);
+          if (slot < 0) return;
+          let dayId = blk.day_id || (m ? m[1] : "");
+          let fecha = blk.fecha || "";
+          const dayObj = daysById.get(dayId) || daysByFecha.get(fecha || dayId);
+          if (dayObj) {
+            dayId = dayObj.id;
+            fecha = dayObj.fecha;
+          }
+          if (!dayId || !/^[0-9a-f-]{36}$/i.test(dayId)) return;
+          res.set(`${dayId}_${slot}`, { dayId, fecha, slot, block: blk });
+        });
+        return res;
+      };
+
+      const prevBlocks = extractCanonicalBlocks(prevSnap.eventosBloquesMap);
+      const nextBlocks = extractCanonicalBlocks(nextSnap.eventosBloquesMap);
+      const allBlockKeys = new Set<string>([...prevBlocks.keys(), ...nextBlocks.keys()]);
+
+      const blockPromises: Promise<any>[] = [];
+      allBlockKeys.forEach((bk) => {
+        const p = prevBlocks.get(bk);
+        const n = nextBlocks.get(bk);
+        if (JSON.stringify(p?.block || null) !== JSON.stringify(n?.block || null)) {
+          const ref = n || p;
+          if (ref) {
+            blockPromises.push(
+              saveSingleBloqueBBDD({
+                dayId: ref.dayId,
+                fecha: ref.fecha,
+                slot: ref.slot,
+                block: n?.block && n.block.tipo?.trim() ? n.block : { tipo: "" },
+              }).catch(() => {})
+            );
+          }
+        }
+      });
+
+      // 2. Diff campos de días
+      const prevDaysMap = new Map((prevSnap.days || []).map((d) => [d.id, d]));
+      const dayPromises: Promise<any>[] = [];
+      const resUpdates: Record<string, string> = {};
+      const dayFields: Array<keyof SesionDia> = [
+        "periodo", "subperiodo", "semana", "md", "rival", "evento",
+        "carga", "volumen", "intensidad", "comentario_microciclo",
+      ];
+      (nextSnap.days || []).forEach((nd) => {
+        const pd = prevDaysMap.get(nd.id);
+        if (!pd) return;
+        const patch: Record<string, any> = {};
+        let hasPatch = false;
+        dayFields.forEach((fk) => {
+          if ((pd as any)[fk] !== (nd as any)[fk]) {
+            patch[fk === "evento" ? "evento_am" : (fk as string)] = (nd as any)[fk] ?? null;
+            hasPatch = true;
+          }
+        });
+        if (hasPatch) {
+          patch.fecha = nd.fecha;
+          dayPromises.push(updateSesionDia(nd.id, patch).catch(() => {}));
+        }
+        if ((pd.resultado_partido || "") !== (nd.resultado_partido || "") && nd.fecha) {
+          resUpdates[nd.fecha] = String(nd.resultado_partido || "").trim();
+        }
+      });
+      if (Object.keys(resUpdates).length > 0) {
+        dayPromises.push(saveMatchResultsServer(resUpdates).catch(() => {}));
+      }
+
+      // 3. Diff estadosMap (disponibilidad)
+      const estadoPromises: Promise<any>[] = [];
+      const seenEstadoPairs = new Set<string>();
+      const allEstadoKeys = new Set([...Object.keys(prevSnap.estadosMap), ...Object.keys(nextSnap.estadosMap)]);
+      const uuidSet = new Set((nextSnap.days || []).map((d) => d.id));
+      allEstadoKeys.forEach((k) => {
+        if (prevSnap.estadosMap[k] !== nextSnap.estadosMap[k]) {
+          const [jId, dId] = k.split("_");
+          if (jId && dId && uuidSet.has(dId) && !seenEstadoPairs.has(`${jId}_${dId}`)) {
+            seenEstadoPairs.add(`${jId}_${dId}`);
+            estadoPromises.push(updateEstadoDiarioJugador(jId, dId, nextSnap.estadosMap[k] || null).catch(() => {}));
+          }
+        }
+      });
+
+      // 4. Diff playerEventsMap (asignación de eventos)
+      const peRows: Array<{ jugador_id: string; fecha: string; evento_asignado: string | null }> = [];
+      const seenPePairs = new Set<string>();
+      const daysByIdForPe = new Map((nextSnap.days || []).map((d) => [d.id, d.fecha]));
+      const allPeKeys = new Set([...Object.keys(prevSnap.playerEventsMap), ...Object.keys(nextSnap.playerEventsMap)]);
+      allPeKeys.forEach((k) => {
+        if (prevSnap.playerEventsMap[k] !== nextSnap.playerEventsMap[k]) {
+          const [jId, ref] = k.split("_");
+          const fecha = /^\d{4}-\d{2}-\d{2}$/.test(ref || "") ? ref : daysByIdForPe.get(ref || "");
+          if (jId && fecha && !seenPePairs.has(`${jId}_${fecha}`)) {
+            seenPePairs.add(`${jId}_${fecha}`);
+            peRows.push({ jugador_id: jId, fecha, evento_asignado: nextSnap.playerEventsMap[k] || null });
+          }
+        }
+      });
+      const pePromise = peRows.length > 0 ? savePlayerEventAssignments(peRows).catch(() => {}) : Promise.resolve();
+
+      await Promise.all([...blockPromises, ...dayPromises, ...estadoPromises, pePromise]);
+      setLastSavedTime(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+    } catch (err) {
+      console.warn("Error sincronizando Deshacer/Rehacer con BBDD:", err);
+    }
+  }, []);
+
+  const applyHistoryEntry = useCallback((entry: CalendarHistoryEntry, prevSnap: CalendarHistoryEntry) => {
+    lastUndoGroupRef.current = { key: "", ts: 0 };
+
+    const nextDays = entry.days.map((d) => ({ ...d }));
+    daysRef.current = nextDays;
+    setDays(nextDays);
+    safeLocalStorageSet("planificacion_days_v5", JSON.stringify(nextDays));
+
+    const nextBloques: Record<string, EventoBloque> = {};
+    Object.entries(entry.eventosBloquesMap).forEach(([k, v]) => {
+      if (v) nextBloques[k] = { ...v };
+    });
+    commitBloquesMapToStateAndStorage(nextBloques);
+
+    const nextEstados = { ...entry.estadosMap };
+    estadosRef.current = nextEstados;
+    setEstadosMap(nextEstados);
+    safeLocalStorageSet("disponibilidad_map_v1", JSON.stringify(nextEstados));
+
+    const nextPlayerEvents = { ...entry.playerEventsMap };
+    playerEventsRef.current = nextPlayerEvents;
+    setPlayerEventsMap(nextPlayerEvents);
+    safeLocalStorageSet("player_events_map_v1", JSON.stringify(nextPlayerEvents));
+
+    persistHistoryDiffToBBDD(prevSnap, entry);
+  }, [commitBloquesMapToStateAndStorage, persistHistoryDiffToBBDD, safeLocalStorageSet]);
+
+  const handleUndo = useCallback(() => {
+    if (undoStackRef.current.length === 0) return;
+    const target = undoStackRef.current[undoStackRef.current.length - 1];
+    const current = cloneHistorySnapshot();
+    undoStackRef.current = undoStackRef.current.slice(0, -1);
+    redoStackRef.current = [...redoStackRef.current.slice(-39), current];
+    syncHistoryMeta();
+    applyHistoryEntry(target, current);
+  }, [applyHistoryEntry, cloneHistorySnapshot, syncHistoryMeta]);
+
+  const handleRedo = useCallback(() => {
+    if (redoStackRef.current.length === 0) return;
+    const target = redoStackRef.current[redoStackRef.current.length - 1];
+    const current = cloneHistorySnapshot();
+    redoStackRef.current = redoStackRef.current.slice(0, -1);
+    undoStackRef.current = [...undoStackRef.current.slice(-39), current];
+    syncHistoryMeta();
+    applyHistoryEntry(target, current);
+  }, [applyHistoryEntry, cloneHistorySnapshot, syncHistoryMeta]);
+
   // Modal interactivo para configurar Competición y Jornada / Fase al poner un evento Pa (Partido)
   type PaConfigModalData = {
     dayId: string;
@@ -3272,12 +3605,12 @@ export function CalendarGrid({
       orientacionVal = fase.trim() || finalComp;
     }
 
-    // Actualizar bloque de evento (competicion y orientacion)
+    // Actualizar bloque de evento (competicion y orientacion) leyendo siempre ref viva
     handleEventoBlockUpdate(dayId, fecha, slotIdx, "competicion", finalComp);
     handleEventoBlockUpdate(dayId, fecha, slotIdx, "orientacion", orientacionVal);
 
-    // Actualizar sesión del día
-    handleCellUpdate(dayId, "competicion" as keyof SesionDia, finalComp);
+    // Actualizar sesión del día sin pisar historia ni bloque
+    handleCellUpdate(dayId, "competicion" as keyof SesionDia, finalComp, undefined, { skipHistory: true });
 
     // Guardar número de jornada en localStorage partidos_jornadas_map_v1
     if (numJornadaParaMap !== null && typeof window !== "undefined") {
@@ -3289,7 +3622,6 @@ export function CalendarGrid({
         if (dayId) existingJornadasMap[dayId] = numJornadaParaMap;
         localStorage.setItem("partidos_jornadas_map_v1", JSON.stringify(existingJornadasMap));
         window.dispatchEvent(new Event("partidos_jornadas_updated"));
-        window.dispatchEvent(new Event("storage"));
       } catch (e) {}
     }
 
@@ -3297,35 +3629,24 @@ export function CalendarGrid({
   };
 
   const handleSaveEventoDetail = async (updatedBlock: EventoBloque, assignedPlayerIds: Set<string>) => {
+    pushUndoSnapshot();
     const dayId = updatedBlock.day_id;
     const fecha = updatedBlock.fecha;
     const slotIdx = updatedBlock.slot;
 
-    // 1. Actualizar el mapa de bloques en memoria y localStorage
-    const key = `${dayId}_slot_${slotIdx}`;
-    const keyFecha = `${fecha}_slot_${slotIdx}`;
-    setEventosBloquesMap((prev) => {
-      const next = {
-        ...prev,
-        [key]: updatedBlock,
-        [keyFecha]: updatedBlock,
-      };
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem("eventos_bloques_map_v5", JSON.stringify(next));
-          window.dispatchEvent(new Event("eventos_bloques_updated"));
-          window.dispatchEvent(new Event("storage"));
-        } catch (e) {}
-      }
-      return next;
-    });
+    // 1. Actualizar el mapa de bloques en memoria y localStorage (las 3 claves alias)
+    const nextBloques = setBlockInBloquesMap(eventosBloquesRef.current || {}, dayId, fecha, slotIdx, updatedBlock);
+    commitBloquesMapToStateAndStorage(nextBloques);
 
     // 2. Si cambió el tipo o slot, sincronizar fila evento_X en days
     if (slotIdx >= 0 && slotIdx < 6) {
       const evKey = `evento_${slotIdx + 1}` as keyof SesionDia;
-      setDays((prev) =>
-        prev.map((d) => (d.id === dayId || d.fecha === fecha ? { ...d, [evKey]: updatedBlock.tipo } : d))
+      const nextDays = (daysRef.current || []).map((d) =>
+        d.id === dayId || d.fecha === fecha ? { ...d, [evKey]: updatedBlock.tipo } : d
       );
+      daysRef.current = nextDays;
+      setDays(nextDays);
+      safeLocalStorageSet("planificacion_days_v5", JSON.stringify(nextDays));
     }
 
     // 3. Guardar directamente en BBDD Supabase (sesiones_dia_bloques)
@@ -3347,13 +3668,14 @@ export function CalendarGrid({
 
     if (targetCode && jugadoresList.length > 0) {
       const assignmentRows: Array<{ jugador_id: string; fecha: string; evento_asignado: string | null }> = [];
-      const nextPlayerMap = { ...playerEventsMap };
+      const currentPE = playerEventsRef.current || playerEventsMap;
+      const nextPlayerMap = { ...currentPE };
 
       jugadoresList.forEach((j) => {
         const isSelected = assignedPlayerIds.has(j.id);
         const pKey = `${j.id}_${dayId}`;
         const pKeyFecha = `${j.id}_${fecha}`;
-        const existingVal = playerEventsMap[pKey] !== undefined ? playerEventsMap[pKey] : playerEventsMap[pKeyFecha] || "";
+        const existingVal = currentPE[pKey] !== undefined ? currentPE[pKey] : currentPE[pKeyFecha] || "";
         let codes = existingVal ? existingVal.split(",").map((c) => c.trim()).filter(Boolean) : [];
 
         if (isSelected) {
@@ -3379,12 +3701,11 @@ export function CalendarGrid({
         });
       });
 
+      playerEventsRef.current = nextPlayerMap;
       setPlayerEventsMap(nextPlayerMap);
+      safeLocalStorageSet("player_events_map_v1", JSON.stringify(nextPlayerMap));
       if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem("player_events_map_v1", JSON.stringify(nextPlayerMap));
-          window.dispatchEvent(new Event("player_events_updated"));
-        } catch (e) {}
+        window.dispatchEvent(new Event("player_events_updated"));
       }
 
       savePlayerEventAssignments(assignmentRows).catch((err) =>
@@ -3394,32 +3715,28 @@ export function CalendarGrid({
 
     setEventoDetailModalTarget(null);
     setHasUnsavedChanges(false);
+    hasUnsavedChangesRef.current = false;
     setLastSavedTime(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
   };
 
   const handleDeleteEventoDetail = async () => {
     if (!eventoDetailModalTarget) return;
+    pushUndoSnapshot();
     const { day_id, fecha, slot } = eventoDetailModalTarget;
 
-    // 1. Limpiar de eventosBloquesMap
-    setEventosBloquesMap((prev) => {
-      const next = removeBlockFromBloquesMap(prev, day_id, fecha, slot);
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem("eventos_bloques_map_v5", JSON.stringify(next));
-          window.dispatchEvent(new Event("eventos_bloques_updated"));
-          window.dispatchEvent(new Event("storage"));
-        } catch (e) {}
-      }
-      return next;
-    });
+    // 1. Limpiar todas las claves alias de eventosBloquesMap
+    const nextBloques = removeBlockFromBloquesMap(eventosBloquesRef.current || {}, day_id, fecha, slot);
+    commitBloquesMapToStateAndStorage(nextBloques);
 
     // 2. Limpiar fila evento_X en days
     if (slot >= 0 && slot < 6) {
       const evKey = `evento_${slot + 1}` as keyof SesionDia;
-      setDays((prev) =>
-        prev.map((d) => (d.id === day_id || d.fecha === fecha ? { ...d, [evKey]: "" } : d))
+      const nextDays = (daysRef.current || []).map((d) =>
+        d.id === day_id || d.fecha === fecha ? { ...d, [evKey]: "" } : d
       );
+      daysRef.current = nextDays;
+      setDays(nextDays);
+      safeLocalStorageSet("planificacion_days_v5", JSON.stringify(nextDays));
     }
 
     // 3. Guardar vaciado en BBDD
@@ -3743,36 +4060,39 @@ export function CalendarGrid({
     } catch (e) { return {}; }
   };
 
-  // Sincronizar días directamente desde Supabase sin que localStorages obsoletos revivan datos borrados
+  // Sincronizar días directamente desde Supabase sin pisar ediciones locales en curso
   useEffect(() => {
-    if (initialDays && initialDays.length > 0) {
+    if (initialDays && initialDays.length > 0 && !hasUnsavedChangesRef.current) {
+      daysRef.current = initialDays;
       setDays(initialDays);
       if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem("planificacion_days_v5", JSON.stringify(initialDays));
-          localStorage.setItem("planificacion_days_v2", JSON.stringify(initialDays));
-          saveRivalEventoMap(initialDays);
-        } catch (e) {}
+        safeLocalStorageSet("planificacion_days_v5", JSON.stringify(initialDays));
+        saveRivalEventoMap(initialDays);
       }
     }
-  }, [initialDays]);
+  }, [initialDays, safeLocalStorageSet]);
 
-  // Guardar en localStorage antes de salir de la página (beforeunload)
+  // Guardar en localStorage antes de salir de la página (beforeunload / pagehide)
   useEffect(() => {
     const handleBeforeUnload = () => {
       if (typeof window !== "undefined") {
-        try {
-          // Usar la referencia de days a través de un ref para acceder al valor actual
-          const currentDays = daysRef.current;
-          if (currentDays && currentDays.length > 0) {
-            localStorage.setItem("planificacion_days_v5", JSON.stringify(currentDays));
-          }
-        } catch (e) {}
+        const currentDays = daysRef.current;
+        if (currentDays && currentDays.length > 0) {
+          safeLocalStorageSet("planificacion_days_v5", JSON.stringify(currentDays));
+        }
+        const currentBloques = eventosBloquesRef.current;
+        if (currentBloques && Object.keys(currentBloques).length > 0) {
+          safeLocalStorageSet("eventos_bloques_map_v5", JSON.stringify(currentBloques));
+        }
       }
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, []);
+    window.addEventListener("pagehide", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      window.removeEventListener("pagehide", handleBeforeUnload);
+    };
+  }, [safeLocalStorageSet]);
 
   const handleDownloadJSON = () => {
     const data = {
@@ -3890,9 +4210,11 @@ export function CalendarGrid({
 
   // Función para guardar toda la información en Almacenamiento Local + Base de Datos Supabase BBDD
   const handleSaveAllToBBDD = async () => {
-    // Cancelar cualquier debounce pendiente de días: saveFullPlanificacionBBDD lo cubre todo
+    // Cancelar cualquier debounce pendiente: saveFullPlanificacionBBDD lo cubre todo con las refs vivas
     daySaveDebounceRef.current.forEach((timer) => clearTimeout(timer));
     daySaveDebounceRef.current.clear();
+    blockSaveDebounceRef.current.forEach((timer) => clearTimeout(timer));
+    blockSaveDebounceRef.current.clear();
     pendingRivalEventoDaysRef.current = null;
 
     setIsSavingBBDD(true);
@@ -3901,19 +4223,24 @@ export function CalendarGrid({
 
     const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
+    const liveDays = daysRef.current && daysRef.current.length > 0 ? daysRef.current : days;
+    const liveBloques = eventosBloquesRef.current || eventosBloquesMap;
+    const livePlayerEvents = playerEventsRef.current || playerEventsMap;
+    const liveEstados = estadosRef.current || estadosMap;
+
     // 1. Guardar SIEMPRE inmediatamente en localStorage para que nunca se borren los datos al cambiar de página
     if (typeof window !== "undefined") {
       try {
-        localStorage.setItem("planificacion_days_v5", JSON.stringify(days));
-        localStorage.setItem("planificacion_days_v2", JSON.stringify(days));
-        localStorage.setItem("eventos_bloques_map_v5", JSON.stringify(eventosBloquesMap));
-        localStorage.setItem("eventos_bloques_map_v1", JSON.stringify(eventosBloquesMap));
+        safeLocalStorageSet("planificacion_days_v5", JSON.stringify(liveDays));
+        safeLocalStorageSet("eventos_bloques_map_v5", JSON.stringify(liveBloques));
+        isSelfStorageSyncRef.current = true;
         window.dispatchEvent(new Event("eventos_bloques_updated"));
-        localStorage.setItem("comentarios_jugadores_v2", JSON.stringify(comentarios));
-        localStorage.setItem("player_events_map_v1", JSON.stringify(playerEventsMap));
-        localStorage.setItem("tipos_evento_config_v1", JSON.stringify(tiposEventoConfig));
-        localStorage.setItem("subperiodo_colors_map", JSON.stringify(subperiodoColors));
-        saveRivalEventoMap(days); // mapa dedicado para rival/evento
+        setTimeout(() => { isSelfStorageSyncRef.current = false; }, 0);
+        safeLocalStorageSet("comentarios_jugadores_v2", JSON.stringify(comentarios));
+        safeLocalStorageSet("player_events_map_v1", JSON.stringify(livePlayerEvents));
+        safeLocalStorageSet("tipos_evento_config_v1", JSON.stringify(tiposEventoConfig));
+        safeLocalStorageSet("subperiodo_colors_map", JSON.stringify(subperiodoColors));
+        saveRivalEventoMap(liveDays);
       } catch (e) {}
     }
 
@@ -3924,12 +4251,12 @@ export function CalendarGrid({
       }
 
       // Guardar días y bloques activos en BBDD de forma completa y consistente
-      const daysToSave = days && days.length > 0 ? days : filteredDays;
+      const daysToSave = liveDays && liveDays.length > 0 ? liveDays : filteredDays;
       const targetDates = new Set(daysToSave.map(d => d.fecha).filter(Boolean));
       const targetIds = new Set(daysToSave.map(d => d.id).filter(Boolean));
 
       const scopedPlayerEvents: Record<string, string> = {};
-      Object.entries(playerEventsMap).forEach(([k, v]) => {
+      Object.entries(livePlayerEvents).forEach(([k, v]) => {
         const parts = k.split("_");
         const rawDayRef = parts.slice(1).join("_");
         const cleanDayRef = rawDayRef.replace(/^day_/, "");
@@ -3939,7 +4266,7 @@ export function CalendarGrid({
       });
 
       const scopedEstados: Record<string, string> = {};
-      Object.entries(estadosMap).forEach(([k, v]) => {
+      Object.entries(liveEstados).forEach(([k, v]) => {
         const parts = k.split("_");
         const rawDayRef = parts.slice(1).join("_");
         const cleanDayRef = rawDayRef.replace(/^day_/, "");
@@ -3949,7 +4276,7 @@ export function CalendarGrid({
       });
 
       const scopedBloques: Record<string, EventoBloque> = {};
-      Object.entries(eventosBloquesMap).forEach(([k, v]) => {
+      Object.entries(liveBloques).forEach(([k, v]) => {
         const parts = k.split("_slot_");
         const rawDayRef = parts[0];
         const cleanDayRef = rawDayRef.replace(/^(?:day_|ev_)/, "");
@@ -3963,8 +4290,10 @@ export function CalendarGrid({
       const scopedComentarios = deduplicateComentarios(comentarios.filter(c => targetDates.has(c.fecha) || targetIds.has(c.day_id)));
 
       const res = await saveFullPlanificacionBBDD(daysToSave, scopedComentarios, scopedPlayerEvents, undefined, scopedBloques, scopedEstados);
+      dirtyBlockKeysRef.current.clear();
       setLastSavedTime(nowStr);
       setHasUnsavedChanges(false);
+      hasUnsavedChangesRef.current = false;
       setSaveStatusMsg(`✓ Guardado con éxito en BBDD Supabase (${nowStr})`);
       setTimeout(() => setSaveStatusMsg(null), 3000);
     } catch (err: any) {
@@ -3972,6 +4301,7 @@ export function CalendarGrid({
       alert(`⚠️ ERROR AL GUARDAR EN BBDD: ${err.message}\n(Por favor, dime este error exacto)`);
       setLastSavedTime(nowStr);
       setHasUnsavedChanges(false);
+      hasUnsavedChangesRef.current = false;
       setSaveStatusMsg(`❌ Error al guardar en BBDD: ${err.message}`);
       setTimeout(() => setSaveStatusMsg(null), 4000);
     } finally {
@@ -4232,10 +4562,21 @@ export function CalendarGrid({
   };
 
   // Guardar cambio puntual de celda
-  const handleCellUpdate = async (dayId: string, fieldKey: keyof SesionDia, value: any, updatedBlocksMap?: Record<string, EventoBloque>) => {
+  const handleCellUpdate = async (
+    dayId: string,
+    fieldKey: keyof SesionDia,
+    value: any,
+    updatedBlocksMap?: Record<string, EventoBloque>,
+    options?: { skipBloqueSave?: boolean; skipHistory?: boolean }
+  ) => {
+    if (!options?.skipHistory) {
+      pushUndoSnapshot(`cell:${dayId}:${String(fieldKey)}`);
+    }
     setHasUnsavedChanges(true);
+    hasUnsavedChangesRef.current = true;
     setPendingChangeCount((prev) => prev + 1);
-    const updatedDays = days.map((d) => {
+    const baseDays = daysRef.current && daysRef.current.length > 0 ? daysRef.current : days;
+    const updatedDays = baseDays.map((d) => {
       if (d.id === dayId) {
         if (fieldKey === "evento" || fieldKey === "evento_principal" as any) {
           return { ...d, evento: value, evento_am: value, evento_principal: value };
@@ -4246,19 +4587,58 @@ export function CalendarGrid({
     });
 
     const isMDAffecting = fieldKey === "rival" || fieldKey === "evento" || (typeof fieldKey === "string" && fieldKey.startsWith("evento"));
-    const mapToUse = updatedBlocksMap || eventosBloquesMap;
+    let mapToUse = updatedBlocksMap || eventosBloquesRef.current || eventosBloquesMap;
+
+    // Si se editó evento_1..6 directamente desde la fila resumen superior, mantener sincronizado eventosBloquesMap sin perder características
+    if (!options?.skipBloqueSave && typeof fieldKey === "string" && fieldKey.startsWith("evento_")) {
+      const slotIdx = parseInt(fieldKey.replace("evento_", ""), 10) - 1;
+      const targetDayObj = updatedDays.find((d) => d.id === dayId);
+      const fecha = targetDayObj?.fecha || "";
+      if (slotIdx >= 0 && slotIdx < 6) {
+        const cleanVal = String(value ?? "").trim();
+        if (!cleanVal) {
+          mapToUse = removeBlockFromBloquesMap(mapToUse, dayId, fecha, slotIdx);
+        } else {
+          const existing =
+            mapToUse[`${dayId}_slot_${slotIdx}`] ||
+            (fecha ? mapToUse[`${fecha}_slot_${slotIdx}`] : undefined) ||
+            (fecha ? mapToUse[`day_${fecha}_slot_${slotIdx}`] : undefined) ||
+            {
+              id: `ev_${dayId}_${slotIdx}`,
+              day_id: dayId,
+              fecha,
+              slot: slotIdx,
+              tipo: cleanVal,
+              hora: "",
+              lugar: "",
+              duracion: "",
+              orientacion: "",
+              carga: "",
+              comentario: "",
+              num_jugadores: "",
+            };
+          mapToUse = setBlockInBloquesMap(mapToUse, dayId, fecha, slotIdx, {
+            ...existing,
+            day_id: dayId,
+            fecha: fecha || existing.fecha,
+            slot: slotIdx,
+            tipo: cleanVal,
+          });
+        }
+        commitBloquesMapToStateAndStorage(mapToUse, false);
+      }
+    }
+
     const recalculated = isMDAffecting ? recalculateMDForDays(updatedDays, mapToUse) : updatedDays;
+    daysRef.current = recalculated;
     setDays(recalculated);
 
     if (typeof window !== "undefined") {
-      try {
-        localStorage.setItem("planificacion_days_v1", JSON.stringify(recalculated));
-        localStorage.setItem("planificacion_days_v5", JSON.stringify(recalculated));
-        // Guardar también en el mapa dedicado de rival/evento para máxima robustez
-        if (isMDAffecting) {
-          saveRivalEventoMap(recalculated);
-        }
-      } catch (e) {}
+      safeLocalStorageSet("planificacion_days_v5", JSON.stringify(recalculated));
+      // Guardar también en el mapa dedicado de rival/evento para máxima robustez
+      if (isMDAffecting) {
+        saveRivalEventoMap(recalculated);
+      }
     }
 
     const VALID_DB_COLUMNS = [
@@ -4269,8 +4649,11 @@ export function CalendarGrid({
 
     try {
       if (isMDAffecting) {
+        // Si handleEventoBlockUpdate ya gestiona el guardado del bloque, solo sincronizamos UI/MD
+        if (options?.skipBloqueSave) {
+          return;
+        }
         // Para rival/evento: guardar SOLO el día específico que cambió (instantáneo, 1 sola fila).
-        // El recálculo de MD de los días adyacentes se persiste en el siguiente "Guardar todo".
         const changedDay = recalculated.find((d) => d.id === dayId);
         if (changedDay) {
           const existingTimer = daySaveDebounceRef.current.get(dayId);
@@ -4279,14 +4662,15 @@ export function CalendarGrid({
           }
           daySaveDebounceRef.current.set(dayId, setTimeout(async () => {
             try {
+              const latestDay = (daysRef.current || []).find((d) => d.id === dayId) || changedDay;
               if (fieldKey === "evento" || fieldKey === "rival" || fieldKey === "evento_am" || fieldKey === "evento_pm") {
-                const rivalVal = changedDay.rival && changedDay.rival.trim() ? changedDay.rival.trim() : null;
-                const eventoVal = changedDay.evento && changedDay.evento.trim() ? changedDay.evento.trim() : null;
+                const rivalVal = latestDay.rival && latestDay.rival.trim() ? latestDay.rival.trim() : null;
+                const eventoVal = latestDay.evento && latestDay.evento.trim() ? latestDay.evento.trim() : null;
                 await updateSesionDia(dayId, {
-                  fecha: changedDay.fecha,
+                  fecha: latestDay.fecha,
                   rival: rivalVal,
                   evento_am: eventoVal,
-                  md: changedDay.md ?? null,
+                  md: latestDay.md ?? null,
                 });
                 if (rivalVal && rivalVal.length >= 2) {
                   const rClean = rivalVal.toUpperCase();
@@ -4297,46 +4681,34 @@ export function CalendarGrid({
                   }).catch(console.error);
                 }
               } else if (typeof fieldKey === "string" && fieldKey.startsWith("evento_")) {
-                // Eventos específicos (evento_1..6) se guardan en su columna exacta y en su bloque de BBDD
+                // Eventos específicos (evento_1..6) leen SIEMPRE la ref viva para no perder características
                 const slotIdx = parseInt(fieldKey.replace("evento_", "")) - 1;
-                const newEventoVal = (changedDay as any)[fieldKey] || "";
+                const newEventoVal = (latestDay as any)[fieldKey] || "";
                 if (slotIdx >= 0 && slotIdx < 6) {
                   if (!newEventoVal || !newEventoVal.trim()) {
                     await saveSingleBloqueBBDD({
                       dayId,
-                      fecha: changedDay.fecha,
+                      fecha: latestDay.fecha,
                       slot: slotIdx,
                       block: { tipo: "" },
                     });
-                    setEventosBloquesMap((prev) => {
-                      const next = removeBlockFromBloquesMap(prev, dayId, changedDay.fecha, slotIdx);
-                      if (typeof window !== "undefined") {
-                        try {
-                          localStorage.setItem("eventos_bloques_map_v5", JSON.stringify(next));
-                          localStorage.setItem("eventos_bloques_map_v1", JSON.stringify(next));
-                          window.dispatchEvent(new Event("eventos_bloques_updated"));
-                        } catch (e) {}
-                      }
-                      return next;
-                    });
+                    const cleaned = removeBlockFromBloquesMap(eventosBloquesRef.current || {}, dayId, latestDay.fecha, slotIdx);
+                    commitBloquesMapToStateAndStorage(cleaned, false);
                   } else {
-                    let existingBlock: any = eventosBloquesMap[`${dayId}_slot_${slotIdx}`] ||
-                      eventosBloquesMap[`${changedDay.fecha}_slot_${slotIdx}`];
-                    if (!existingBlock && typeof window !== "undefined") {
-                      try {
-                        const raw = localStorage.getItem("eventos_bloques_map_v5");
-                        if (raw) {
-                          const parsed = JSON.parse(raw);
-                          existingBlock = parsed[`${dayId}_slot_${slotIdx}`] || parsed[`${changedDay.fecha}_slot_${slotIdx}`];
-                        }
-                      } catch (e) {}
-                    }
+                    const liveMap = eventosBloquesRef.current || {};
+                    const existingBlock: any =
+                      liveMap[`${dayId}_slot_${slotIdx}`] ||
+                      liveMap[`${latestDay.fecha}_slot_${slotIdx}`] ||
+                      liveMap[`day_${latestDay.fecha}_slot_${slotIdx}`];
                     await saveSingleBloqueBBDD({
                       dayId,
-                      fecha: changedDay.fecha,
+                      fecha: latestDay.fecha,
                       slot: slotIdx,
                       block: {
                         ...(existingBlock || {}),
+                        day_id: dayId,
+                        fecha: latestDay.fecha,
+                        slot: slotIdx,
                         tipo: newEventoVal.trim(),
                       },
                     });
@@ -4345,8 +4717,11 @@ export function CalendarGrid({
               }
               daySaveDebounceRef.current.delete(dayId);
               pendingRivalEventoDaysRef.current = null;
-              setHasUnsavedChanges(false);
-              setLastSavedTime(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+              if (daySaveDebounceRef.current.size === 0 && blockSaveDebounceRef.current.size === 0) {
+                setHasUnsavedChanges(false);
+                hasUnsavedChangesRef.current = false;
+                setLastSavedTime(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+              }
             } catch (e: any) {
               console.error("Error guardando rival/evento en BBDD:", e.message);
             }
@@ -4421,6 +4796,7 @@ export function CalendarGrid({
     }
 
     if (isFillDragging && fillSourceRange && fillTargetCell) {
+      pushUndoSnapshot();
       const { minR: srcMinR, maxR: srcMaxR, minD: srcMinD, maxD: srcMaxD } = fillSourceRange;
       const srcHeight = srcMaxR - srcMinR + 1;
       const srcWidth = srcMaxD - srcMinD + 1;
@@ -4433,8 +4809,9 @@ export function CalendarGrid({
       const updatedPlayerMap: Record<string, string> = {};
       const playerUpdatesList: { jId: string; dId: string; val: string }[] = [];
       const updatedPlayerEventsUpdates: Record<string, string> = {};
-      const updatedBlocksUpdates: Record<string, EventoBloque> = {};
-      let updatedDaysList = [...days];
+      let nextBloquesMap: Record<string, EventoBloque> = { ...(eventosBloquesRef.current || {}) };
+      const uniqueBlocksToSave = new Map<string, EventoBloque>();
+      let updatedDaysList = [...(daysRef.current || days)];
 
       for (let r = totalMinR; r <= totalMaxR; r++) {
         const targetRowKey = allInteractiveRows[r];
@@ -4459,10 +4836,10 @@ export function CalendarGrid({
             const jId = srcRowKey.replace("player_event_", "");
             const k1 = `${jId}_${srcDay.id}`;
             const k2 = `${jId}_${srcDay.fecha}`;
-            val = (playerEventsMap[k1] !== undefined ? playerEventsMap[k1] : (playerEventsMap[k2] || "")).trim();
+            val = (playerEventsRef.current[k1] !== undefined ? playerEventsRef.current[k1] : (playerEventsRef.current[k2] || "")).trim();
           } else if (srcRowKey.startsWith("player_")) {
             const jId = srcRowKey.replace("player_", "");
-            val = (estadosMap[`${jId}_${srcDay.id}`] || estadosMap[`${jId}_${srcDay.fecha}`] || "").trim().toUpperCase();
+            val = (estadosRef.current[`${jId}_${srcDay.id}`] || estadosRef.current[`${jId}_${srcDay.fecha}`] || "").trim().toUpperCase();
           } else {
             val = String((srcDay as any)[srcRowKey] ?? "");
           }
@@ -4481,9 +4858,7 @@ export function CalendarGrid({
             const eventoIdx = parseInt(targetRowKey.replace("evento_", "")) - 1;
             const srcSlotKey = `${srcDay.id}_slot_${eventoIdx}`;
             const srcSlotKeyFecha = `${srcDay.fecha}_slot_${eventoIdx}`;
-            const targetSlotKey = `${targetDay.id}_slot_${eventoIdx}`;
-            const targetSlotKeyFecha = `${targetDay.fecha}_slot_${eventoIdx}`;
-            const srcBlock = eventosBloquesMap[srcSlotKey] || eventosBloquesMap[srcSlotKeyFecha];
+            const srcBlock = eventosBloquesRef.current[srcSlotKey] || eventosBloquesRef.current[srcSlotKeyFecha] || eventosBloquesRef.current[`day_${srcDay.fecha}_slot_${eventoIdx}`];
             const newTipo = srcBlock?.tipo || val;
 
             const copiedBlock: EventoBloque = srcBlock
@@ -4510,8 +4885,12 @@ export function CalendarGrid({
                   num_jugadores: "",
                 };
 
-            updatedBlocksUpdates[targetSlotKey] = copiedBlock;
-            updatedBlocksUpdates[targetSlotKeyFecha] = copiedBlock;
+            if (newTipo && newTipo.trim()) {
+              nextBloquesMap = setBlockInBloquesMap(nextBloquesMap, targetDay.id, targetDay.fecha, eventoIdx, copiedBlock);
+            } else {
+              nextBloquesMap = removeBlockFromBloquesMap(nextBloquesMap, targetDay.id, targetDay.fecha, eventoIdx);
+            }
+            uniqueBlocksToSave.set(`${targetDay.id}_${eventoIdx}`, copiedBlock);
 
             // Copiar asignaciones de jugadores convocados al arrastrar evento
             const cleanCode = newTipo.trim();
@@ -4520,7 +4899,7 @@ export function CalendarGrid({
               jugadoresList.forEach((j) => {
                 const srcKey1 = `${j.id}_${srcDayId}`;
                 const srcKey2 = `${j.id}_${srcDay.fecha}`;
-                const srcAssigned = playerEventsMap[srcKey1] !== undefined ? playerEventsMap[srcKey1] : playerEventsMap[srcKey2];
+                const srcAssigned = playerEventsRef.current[srcKey1] !== undefined ? playerEventsRef.current[srcKey1] : playerEventsRef.current[srcKey2];
 
                 if (srcAssigned !== undefined && srcAssigned !== null && srcAssigned.trim() !== "") {
                   const codes = srcAssigned.split(",").map((c) => c.trim().toLowerCase());
@@ -4530,7 +4909,7 @@ export function CalendarGrid({
 
                     const existingTargetStr = updatedPlayerEventsUpdates[targetPlayerKey1] !== undefined
                       ? updatedPlayerEventsUpdates[targetPlayerKey1]
-                      : (playerEventsMap[targetPlayerKey1] || playerEventsMap[targetPlayerKey2] || "");
+                      : (playerEventsRef.current[targetPlayerKey1] || playerEventsRef.current[targetPlayerKey2] || "");
                     let targetCodes = existingTargetStr ? existingTargetStr.split(",").map((c) => c.trim()).filter(Boolean) : [];
                     if (!targetCodes.some((c) => c.toLowerCase() === cleanCode.toLowerCase())) {
                       targetCodes.push(cleanCode);
@@ -4550,7 +4929,7 @@ export function CalendarGrid({
               }
               return dayObj;
             });
-            handleCellUpdate(targetDay.id, targetRowKey as keyof SesionDia, newTipo);
+            handleCellUpdate(targetDay.id, targetRowKey as keyof SesionDia, newTipo, nextBloquesMap, { skipBloqueSave: true, skipHistory: true });
           } else {
             const fieldKey = targetRowKey as keyof SesionDia;
             updatedDaysList = updatedDaysList.map((dayObj) => {
@@ -4559,29 +4938,25 @@ export function CalendarGrid({
               }
               return dayObj;
             });
-            handleCellUpdate(targetDay.id, fieldKey, val);
+            handleCellUpdate(targetDay.id, fieldKey, val, undefined, { skipHistory: true });
           }
         }
       }
 
       if (Object.keys(updatedPlayerEventsUpdates).length > 0) {
-        setPlayerEventsMap((prev) => {
-          const next = { ...prev, ...updatedPlayerEventsUpdates };
-          if (typeof window !== "undefined") {
-            try {
-              localStorage.setItem("player_events_map_v1", JSON.stringify(next));
-              window.dispatchEvent(new Event("player_events_updated"));
-              window.dispatchEvent(new Event("storage"));
-            } catch (e) {}
-          }
-          return next;
-        });
+        const nextPE = { ...playerEventsRef.current, ...updatedPlayerEventsUpdates };
+        playerEventsRef.current = nextPE;
+        setPlayerEventsMap(nextPE);
+        safeLocalStorageSet("player_events_map_v1", JSON.stringify(nextPE));
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("player_events_updated"));
+        }
 
         const rowsToSave: Array<{ jugador_id: string; fecha: string; evento_asignado: string | null }> = [];
         Object.entries(updatedPlayerEventsUpdates).forEach(([k, val]) => {
           const [jId, dIdOrFecha] = k.split("_");
           if (jId && dIdOrFecha) {
-            const dayObj = days.find((d) => d.id === dIdOrFecha || d.fecha === dIdOrFecha);
+            const dayObj = updatedDaysList.find((d) => d.id === dIdOrFecha || d.fecha === dIdOrFecha);
             const fecha = dayObj?.fecha || dIdOrFecha;
             if (/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
               rowsToSave.push({ jugador_id: jId, fecha, evento_asignado: val || null });
@@ -4593,34 +4968,27 @@ export function CalendarGrid({
         }
       }
 
-      if (Object.keys(updatedBlocksUpdates).length > 0) {
-        setEventosBloquesMap((prev) => {
-          const next = { ...prev, ...updatedBlocksUpdates };
-          if (typeof window !== "undefined") {
-            try {
-              localStorage.setItem("eventos_bloques_map_v5", JSON.stringify(next));
-              window.dispatchEvent(new Event("eventos_bloques_updated"));
-              window.dispatchEvent(new Event("storage"));
-            } catch (e) {}
-          }
-          return next;
-        });
+      if (uniqueBlocksToSave.size > 0) {
+        commitBloquesMapToStateAndStorage(nextBloquesMap);
 
         // Persistir bloques arrastrados directamente a BBDD Supabase
-        Object.values(updatedBlocksUpdates).forEach((blk) => {
+        uniqueBlocksToSave.forEach((blk) => {
           if (blk && blk.day_id && blk.slot !== undefined) {
             saveSingleBloqueBBDD({
               dayId: blk.day_id,
               fecha: blk.fecha,
               slot: blk.slot,
-              block: blk,
+              block: blk.tipo && blk.tipo.trim() ? blk : { tipo: "" },
             }).catch(console.error);
           }
         });
       }
 
       if (Object.keys(updatedPlayerMap).length > 0) {
-        setEstadosMap((prev) => ({ ...prev, ...updatedPlayerMap }));
+        const nextEst = { ...estadosRef.current, ...updatedPlayerMap };
+        estadosRef.current = nextEst;
+        setEstadosMap(nextEst);
+        safeLocalStorageSet("disponibilidad_map_v1", JSON.stringify(nextEst));
         playerUpdatesList.forEach(({ jId, dId, val }) => {
           updateEstadoDiarioJugador(jId, dId, val || null).catch((err) =>
             console.error("Error arrastrando 2D disponibilidad:", err)
@@ -4628,7 +4996,10 @@ export function CalendarGrid({
         });
       }
 
-      setDays(recalculateMDForDays(updatedDaysList, eventosBloquesMap));
+      const finalDays = recalculateMDForDays(updatedDaysList, nextBloquesMap);
+      daysRef.current = finalDays;
+      setDays(finalDays);
+      safeLocalStorageSet("planificacion_days_v5", JSON.stringify(finalDays));
 
       // Ampliar la selección al rango total rellenado
       setSelectionStart({ rowIdx: totalMinR, dayIdx: totalMinD });
@@ -4666,10 +5037,26 @@ export function CalendarGrid({
       const isEditableTarget = targetTag === "input" || targetTag === "textarea" || (e.target as HTMLElement)?.isContentEditable;
       if (isEditableTarget) return;
 
-      if (!selectionStart) return;
-
       const isMac = typeof navigator !== "undefined" && navigator.platform.toUpperCase().indexOf("MAC") >= 0;
       const modifier = isMac ? e.metaKey : e.ctrlKey;
+
+      // 0. DESHACER / REHACER (Cmd/Ctrl+Z, Cmd+Shift+Z, Ctrl+Y)
+      if (modifier && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) {
+          handleRedo();
+        } else {
+          handleUndo();
+        }
+        return;
+      }
+      if (modifier && !isMac && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        handleRedo();
+        return;
+      }
+
+      if (!selectionStart) return;
 
       const selEnd = selectionEnd || selectionStart;
       const minR = Math.min(selectionStart.rowIdx, selEnd.rowIdx);
@@ -4716,11 +5103,17 @@ export function CalendarGrid({
 
       // 2. PEGAR MATRIZ MULTI-CELDA O EVENTOS (Cmd+V / Ctrl+V)
       if (modifier && e.key.toLowerCase() === "v") {
-        pasteEventRange(minR, minD);
         let textToPaste = "";
         try {
           textToPaste = await navigator.clipboard.readText();
         } catch (err) {}
+
+        // pasteEventRange gestiona historial y bloques de eventos si hay selección/clipboard
+        if (eventClipboardMatrix.length > 0) {
+          e.preventDefault();
+          pasteEventRange(minR, minD, textToPaste);
+          return;
+        }
 
         if (!textToPaste) return;
         e.preventDefault();
@@ -4731,6 +5124,13 @@ export function CalendarGrid({
         const rawRows = textToPaste.split(/\r?\n/).filter((line) => line.length > 0 || line.includes("\t"));
         if (rawRows.length === 0) return;
 
+        // Si la primera fila es un evento_*, delegar íntegramente a pasteEventRange
+        if (allInteractiveRows[startR]?.startsWith("evento_")) {
+          pasteEventRange(startR, startD, textToPaste);
+          return;
+        }
+
+        pushUndoSnapshot();
         const updatedPlayerMap: Record<string, string> = {};
         const playerUpdatesList: { jId: string; dId: string; val: string }[] = [];
         const updatedPlayerEventsUpdates: Record<string, string> = {};
@@ -4762,28 +5162,27 @@ export function CalendarGrid({
               playerUpdatesList.push({ jId, dId: day.id, val: cleanVal });
             } else {
               const fieldKey = rowKey as keyof SesionDia;
-              handleCellUpdate(day.id, fieldKey, rawVal.trim());
+              handleCellUpdate(day.id, fieldKey, rawVal.trim(), undefined, { skipHistory: true });
             }
           });
         });
 
         if (playerEventUpdatesList.length > 0) {
-          setPlayerEventsMap((prev) => {
-            const next = { ...prev, ...updatedPlayerEventsUpdates };
-            if (typeof window !== "undefined") {
-              try {
-                localStorage.setItem("player_events_map_v1", JSON.stringify(next));
-                window.dispatchEvent(new Event("player_events_updated"));
-                window.dispatchEvent(new Event("storage"));
-              } catch (e) {}
-            }
-            return next;
-          });
+          const nextPE = { ...playerEventsRef.current, ...updatedPlayerEventsUpdates };
+          playerEventsRef.current = nextPE;
+          setPlayerEventsMap(nextPE);
+          if (typeof window !== "undefined") {
+            safeLocalStorageSet("player_events_map_v1", JSON.stringify(nextPE));
+            window.dispatchEvent(new Event("player_events_updated"));
+          }
           savePlayerEventAssignments(playerEventUpdatesList).catch(console.error);
         }
 
         if (Object.keys(updatedPlayerMap).length > 0) {
-          setEstadosMap((prev) => ({ ...prev, ...updatedPlayerMap }));
+          const nextEst = { ...estadosRef.current, ...updatedPlayerMap };
+          estadosRef.current = nextEst;
+          setEstadosMap(nextEst);
+          safeLocalStorageSet("disponibilidad_map_v1", JSON.stringify(nextEst));
           playerUpdatesList.forEach(({ jId, dId, val }) => {
             updateEstadoDiarioJugador(jId, dId, val || null).catch((err) =>
               console.error("Error al pegar disponibilidad:", err)
@@ -4798,10 +5197,13 @@ export function CalendarGrid({
         const keyUpper = e.key.toUpperCase();
         if (e.key === "Backspace" || e.key === "Delete") {
           e.preventDefault();
+          pushUndoSnapshot();
           const updatedPlayerMap: Record<string, string> = {};
           const playerUpdatesList: { jId: string; dId: string }[] = [];
           const updatedPlayerEventsUpdates: Record<string, string> = {};
           const playerEventUpdatesList: Array<{ jugador_id: string; fecha: string; evento_asignado: string | null }> = [];
+          let nextBloquesMap = { ...(eventosBloquesRef.current || {}) };
+          const deletedSlots: Array<{ dayId: string; fecha: string; slotIdx: number }> = [];
 
           for (let r = minR; r <= maxR; r++) {
             const rowKey = allInteractiveRows[r];
@@ -4820,32 +5222,39 @@ export function CalendarGrid({
                 playerUpdatesList.push({ jId, dId: day.id });
               } else if (rowKey.startsWith("evento_")) {
                 const slotIdx = parseInt(rowKey.replace("evento_", "")) - 1;
-                handleCellUpdate(day.id, rowKey as keyof SesionDia, "");
-                handleEventoBlockUpdate(day.id, day.fecha, slotIdx, "tipo", "");
+                nextBloquesMap = removeBlockFromBloquesMap(nextBloquesMap, day.id, day.fecha, slotIdx);
+                deletedSlots.push({ dayId: day.id, fecha: day.fecha, slotIdx });
+                handleCellUpdate(day.id, rowKey as keyof SesionDia, "", nextBloquesMap, { skipBloqueSave: true, skipHistory: true });
               } else {
                 const fieldKey = rowKey as keyof SesionDia;
-                handleCellUpdate(day.id, fieldKey, "");
+                handleCellUpdate(day.id, fieldKey, "", undefined, { skipHistory: true });
               }
             }
           }
 
-          if (playerEventUpdatesList.length > 0) {
-            setPlayerEventsMap((prev) => {
-              const next = { ...prev, ...updatedPlayerEventsUpdates };
-              if (typeof window !== "undefined") {
-                try {
-                  localStorage.setItem("player_events_map_v1", JSON.stringify(next));
-                  window.dispatchEvent(new Event("player_events_updated"));
-                  window.dispatchEvent(new Event("storage"));
-                } catch (e) {}
-              }
-              return next;
+          if (deletedSlots.length > 0) {
+            commitBloquesMapToStateAndStorage(nextBloquesMap);
+            deletedSlots.forEach(({ dayId, fecha, slotIdx }) => {
+              saveSingleBloqueBBDD({ dayId, fecha, slot: slotIdx, block: { tipo: "" } }).catch(console.error);
             });
+          }
+
+          if (playerEventUpdatesList.length > 0) {
+            const nextPE = { ...playerEventsRef.current, ...updatedPlayerEventsUpdates };
+            playerEventsRef.current = nextPE;
+            setPlayerEventsMap(nextPE);
+            safeLocalStorageSet("player_events_map_v1", JSON.stringify(nextPE));
+            if (typeof window !== "undefined") {
+              window.dispatchEvent(new Event("player_events_updated"));
+            }
             savePlayerEventAssignments(playerEventUpdatesList).catch(console.error);
           }
 
           if (Object.keys(updatedPlayerMap).length > 0) {
-            setEstadosMap((prev) => ({ ...prev, ...updatedPlayerMap }));
+            const nextEst = { ...estadosRef.current, ...updatedPlayerMap };
+            estadosRef.current = nextEst;
+            setEstadosMap(nextEst);
+            safeLocalStorageSet("disponibilidad_map_v1", JSON.stringify(nextEst));
             playerUpdatesList.forEach(({ jId, dId }) => {
               updateEstadoDiarioJugador(jId, dId, null).catch((err) =>
                 console.error("Error borrando disponibilidad:", err)
@@ -4867,11 +5276,16 @@ export function CalendarGrid({
               const day = filteredDays[d];
               if (!day) continue;
               updatedPlayerMap[`${jId}_${day.id}`] = keyUpper;
+              updatedPlayerMap[`${jId}_${day.fecha}`] = keyUpper;
               playerUpdatesList.push({ jId, dId: day.id, val: keyUpper });
             }
           }
           if (Object.keys(updatedPlayerMap).length > 0) {
-            setEstadosMap((prev) => ({ ...prev, ...updatedPlayerMap }));
+            pushUndoSnapshot();
+            const nextEst = { ...estadosRef.current, ...updatedPlayerMap };
+            estadosRef.current = nextEst;
+            setEstadosMap(nextEst);
+            safeLocalStorageSet("disponibilidad_map_v1", JSON.stringify(nextEst));
             playerUpdatesList.forEach(({ jId, dId, val }) => {
               updateEstadoDiarioJugador(jId, dId, val).catch((err) =>
                 console.error("Error asignando disponibilidad:", err)
@@ -4921,7 +5335,7 @@ export function CalendarGrid({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectionStart, selectionEnd, filteredDays, allInteractiveRows, estadosMap, days]);
+  }, [selectionStart, selectionEnd, filteredDays, allInteractiveRows, estadosMap, days, handleUndo, handleRedo, pushUndoSnapshot, eventClipboardMatrix]);
 
   // Escuchar eventos nativos de portapapeles (Copy/Paste) a nivel global de ventana
   useEffect(() => {
@@ -8333,8 +8747,64 @@ export function CalendarGrid({
             </div>
           )}
 
-          {/* BOTÓN DE GUARDADO EN BBDD */}
+          {/* BOTONES DISCRETOS DESHACER / REHACER + GUARDADO EN BBDD */}
           <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: "3px", marginRight: "2px" }}>
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={!historyMeta.canUndo}
+                title={historyMeta.canUndo ? `Deshacer último cambio (${historyMeta.undoCount}) · Ctrl/⌘+Z` : "Nada que deshacer (Ctrl/⌘+Z)"}
+                aria-label="Deshacer"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "3px",
+                  padding: "3px 7px",
+                  height: "24px",
+                  borderRadius: "5px",
+                  background: "#f8fafc",
+                  color: historyMeta.canUndo ? "#334155" : "#94a3b8",
+                  border: "1px solid #cbd5e1",
+                  fontSize: "10.5px",
+                  fontWeight: 700,
+                  cursor: historyMeta.canUndo ? "pointer" : "default",
+                  opacity: historyMeta.canUndo ? 0.92 : 0.45,
+                  transition: "opacity 0.15s ease, background 0.15s ease",
+                }}
+              >
+                <span style={{ fontSize: "12px", lineHeight: 1 }}>↶</span>
+                <span>Deshacer</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleRedo}
+                disabled={!historyMeta.canRedo}
+                title={historyMeta.canRedo ? `Rehacer (${historyMeta.redoCount}) · Ctrl+Y / ⌘⇧Z` : "Nada que rehacer"}
+                aria-label="Rehacer"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "3px",
+                  padding: "3px 7px",
+                  height: "24px",
+                  borderRadius: "5px",
+                  background: "#f8fafc",
+                  color: historyMeta.canRedo ? "#334155" : "#94a3b8",
+                  border: "1px solid #cbd5e1",
+                  fontSize: "10.5px",
+                  fontWeight: 700,
+                  cursor: historyMeta.canRedo ? "pointer" : "default",
+                  opacity: historyMeta.canRedo ? 0.92 : 0.45,
+                  transition: "opacity 0.15s ease, background 0.15s ease",
+                }}
+              >
+                <span style={{ fontSize: "12px", lineHeight: 1 }}>↷</span>
+                <span>Rehacer</span>
+              </button>
+            </div>
             <input
               type="file"
               accept=".json"

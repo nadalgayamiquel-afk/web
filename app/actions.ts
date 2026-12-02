@@ -2464,10 +2464,21 @@ export async function saveFullPlanificacionBBDD(sessionsPayload: any[], comments
 
   // 5. Guardar bloques de eventos específicos en la nueva tabla (sesiones_dia_bloques)
   if (eventosBloquesMap) {
-    const bloquesRows: any[] = [];
-    const bloquesToDelete: any[] = [];
+    const scoreBlockRichness = (b: any, isPrimaryIdKey: boolean) => {
+      if (!b) return -1;
+      const fields = ["hora", "lugar", "duracion", "orientacion", "carga", "comentario", "num_jugadores", "competicion"];
+      let score = 0;
+      for (const f of fields) {
+        if (b[f] !== undefined && b[f] !== null && String(b[f]).trim() !== "") score += 2;
+      }
+      if (isPrimaryIdKey) score += 1;
+      return score;
+    };
 
-    // 1. Recopilar bloques y detectar slots explícitamente vacíos
+    const bestBlockByKey = new Map<string, { row: any; score: number }>();
+    const deleteCandidates = new Map<string, { day_id: string; slot: number }>();
+
+    // 1. Recopilar bloques priorizando la clave principal (<uuid>_slot_<n>) y la versión con más características rellenas
     for (const key of Object.keys(eventosBloquesMap)) {
       const block = eventosBloquesMap[key];
       const match = key.match(/(.+)_slot_(\d+)/);
@@ -2477,33 +2488,50 @@ export async function saveFullPlanificacionBBDD(sessionsPayload: any[], comments
           rawSesionId = rawSesionId.replace("ev_", "");
         }
         const slot = parseInt(match[2], 10);
-        
+
         const dayId = getRealUuid(rawSesionId, block.fecha);
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(dayId);
 
         if (isUuid) {
+          const dedupKey = `${dayId}_${slot}`;
           const isEmpty = !block.tipo || !block.tipo.trim();
           if (!isEmpty) {
-            bloquesRows.push({
-              day_id: dayId,
-              fecha: block.fecha || null,
-              slot: slot,
-              tipo: block.tipo || null,
-              hora: block.hora || null,
-              lugar: block.lugar || null,
-              duracion: block.duracion || null,
-              orientacion: block.orientacion || null,
-              carga: block.carga || null,
-              comentario: block.comentario || null,
-              num_jugadores: block.num_jugadores || null,
-              competicion: block.competicion || null
-            });
+            const isPrimaryIdKey = rawSesionId === dayId && !key.startsWith("day_") && !key.startsWith("ev_");
+            const score = scoreBlockRichness(block, isPrimaryIdKey);
+            const existingBest = bestBlockByKey.get(dedupKey);
+            if (!existingBest || score >= existingBest.score) {
+              bestBlockByKey.set(dedupKey, {
+                score,
+                row: {
+                  day_id: dayId,
+                  fecha: block.fecha || null,
+                  slot: slot,
+                  tipo: block.tipo || null,
+                  hora: block.hora || null,
+                  lugar: block.lugar || null,
+                  duracion: block.duracion || null,
+                  orientacion: block.orientacion || null,
+                  carga: block.carga || null,
+                  comentario: block.comentario || null,
+                  num_jugadores: block.num_jugadores || null,
+                  competicion: block.competicion || null
+                }
+              });
+            }
           } else {
-            bloquesToDelete.push({ day_id: dayId, slot: slot });
+            deleteCandidates.set(dedupKey, { day_id: dayId, slot: slot });
           }
         }
       }
     }
+
+    // No borrar un bloque si existe otra entrada activa válida para el mismo (day_id, slot)
+    const bloquesToDelete: Array<{ day_id: string; slot: number }> = [];
+    deleteCandidates.forEach((val, dedupKey) => {
+      if (!bestBlockByKey.has(dedupKey)) {
+        bloquesToDelete.push(val);
+      }
+    });
 
     if (bloquesToDelete.length > 0) {
       const deleteKeyMap = new Map<string, { day_id: string; slot: number }>();
@@ -2534,12 +2562,7 @@ export async function saveFullPlanificacionBBDD(sessionsPayload: any[], comments
       }
     }
 
-    // Deduplicar bloques por si el frontend envía el mismo evento con la key antigua (day_...) y la key nueva (uuid...)
-    const uniqueBloquesMap = new Map<string, any>();
-    bloquesRows.forEach((row) => {
-      uniqueBloquesMap.set(`${row.day_id}_${row.slot}`, row);
-    });
-    const uniqueBloquesRows = Array.from(uniqueBloquesMap.values());
+    const uniqueBloquesRows = Array.from(bestBlockByKey.values()).map((entry) => entry.row);
 
     if (uniqueBloquesRows.length > 0) {
       for (let i = 0; i < uniqueBloquesRows.length; i += 200) {
