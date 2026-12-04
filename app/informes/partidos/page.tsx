@@ -210,6 +210,24 @@ export default function ReportPartidosPage() {
   }, [activeSeasonMatch, globalClubConfig, defaultLigaLabel]);
 
   const [partidosEstadoFiltro, setPartidosEstadoFiltro] = useState<"TODOS" | "JUGADOS">("TODOS");
+  const [manualPartidos, setManualPartidos] = useState<PartidoMatch[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = localStorage.getItem("informe_partidos_manuales_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {}
+    return [];
+  });
+  const [showAddMatchModal, setShowAddMatchModal] = useState(false);
+  const [newMatchFecha, setNewMatchFecha] = useState("2026-09-27");
+  const [newMatchRival, setNewMatchRival] = useState("");
+  const [newMatchComp, setNewMatchComp] = useState<"LIGA" | "COPA_REY" | "COPA_CATALUNYA" | "AMISTOSO">("LIGA");
+  const [newMatchJornada, setNewMatchJornada] = useState("J5");
+  const [newMatchLocVis, setNewMatchLocVis] = useState<"L" | "V">("L");
+  const [newMatchResultado, setNewMatchResultado] = useState("");
   const [jornadasMap, setJornadasMap] = useState<Record<string, number>>({});
 
   
@@ -1498,6 +1516,13 @@ export default function ReportPartidosPage() {
       });
     });
 
+    manualPartidos.forEach((mp) => {
+      if (!mp?.fecha || !mp?.rival) return;
+      if (!map.has(mp.fecha)) {
+        map.set(mp.fecha, mp);
+      }
+    });
+
     const sorted = Array.from(map.values()).sort((a, b) => b.fecha.localeCompare(a.fecha));
 
     // Asignar Jornada (J1, J2...) correlativa a los partidos de liga 2RFEF (y nada a amistosos)
@@ -2022,6 +2047,28 @@ export default function ReportPartidosPage() {
           >
             📈 Report Anual
           </Link>
+
+          <button
+            type="button"
+            onClick={() => setShowAddMatchModal(true)}
+            style={{
+              background: "#0284c7",
+              color: "#ffffff",
+              border: "none",
+              padding: "8px 14px",
+              borderRadius: "8px",
+              fontSize: "12.5px",
+              fontWeight: 800,
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
+              boxShadow: "0 2px 4px rgba(2, 132, 199, 0.3)",
+            }}
+          >
+            <span>➕</span>
+            <span>Añadir Partido</span>
+          </button>
 
           <button
             type="button"
@@ -3706,6 +3753,169 @@ export default function ReportPartidosPage() {
           }
         }
       `}</style>
+      {showAddMatchModal && (
+        <div
+          className="no-print"
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.55)",
+            backdropFilter: "blur(3px)",
+            zIndex: 10000,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "16px",
+          }}
+          onClick={() => setShowAddMatchModal(false)}
+        >
+          <div
+            style={{
+              background: "#ffffff",
+              borderRadius: "14px",
+              padding: "20px",
+              width: "100%",
+              maxWidth: "420px",
+              boxShadow: "0 20px 40px -10px rgba(0, 0, 0, 0.3)",
+              border: "1px solid #cbd5e1",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 style={{ margin: "0 0 12px 0", fontSize: "15px", fontWeight: 900, color: "#0f172a" }}>
+              ➕ Añadir Partido al Informe
+            </h3>
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "12px" }}>
+              <div>
+                <label style={{ display: "block", fontWeight: 800, marginBottom: "3px", color: "#334155" }}>Fecha</label>
+                <input
+                  type="date"
+                  value={newMatchFecha}
+                  onChange={(e) => setNewMatchFecha(e.target.value)}
+                  style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", fontWeight: 700 }}
+                />
+              </div>
+              <div>
+                <label style={{ display: "block", fontWeight: 800, marginBottom: "3px", color: "#334155" }}>Rival (coge el escudo automáticamente)</label>
+                <input
+                  type="text"
+                  list="rivales-escudos-list"
+                  value={newMatchRival}
+                  onChange={(e) => setNewMatchRival(e.target.value)}
+                  placeholder="Ej: MARBELLA FC, NÀSTIC..."
+                  style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", fontWeight: 700 }}
+                />
+                <datalist id="rivales-escudos-list">
+                  {rivalesList.map((r) => (
+                    <option key={r.id || r.nombre} value={r.nombre} />
+                  ))}
+                </datalist>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                <div>
+                  <label style={{ display: "block", fontWeight: 800, marginBottom: "3px", color: "#334155" }}>Competición</label>
+                  <select
+                    value={newMatchComp}
+                    onChange={(e) => setNewMatchComp(e.target.value as any)}
+                    style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", fontWeight: 700 }}
+                  >
+                    <option value="LIGA">{defaultLigaLabel}</option>
+                    <option value="COPA_REY">Copa Rey</option>
+                    <option value="COPA_CATALUNYA">Copa Cat.</option>
+                    <option value="AMISTOSO">Amistoso</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: "block", fontWeight: 800, marginBottom: "3px", color: "#334155" }}>Jornada / Ronda</label>
+                  <input
+                    type="text"
+                    value={newMatchJornada}
+                    onChange={(e) => setNewMatchJornada(e.target.value)}
+                    placeholder="Ej: J5"
+                    style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", fontWeight: 700 }}
+                  />
+                </div>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                <div>
+                  <label style={{ display: "block", fontWeight: 800, marginBottom: "3px", color: "#334155" }}>Condición</label>
+                  <select
+                    value={newMatchLocVis}
+                    onChange={(e) => setNewMatchLocVis(e.target.value as "L" | "V")}
+                    style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", fontWeight: 700 }}
+                  >
+                    <option value="L">Local</option>
+                    <option value="V">Visitante</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: "block", fontWeight: 800, marginBottom: "3px", color: "#334155" }}>Resultado</label>
+                  <input
+                    type="text"
+                    value={newMatchResultado}
+                    onChange={(e) => setNewMatchResultado(e.target.value)}
+                    placeholder="Ej: 2-1"
+                    style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", fontWeight: 700 }}
+                  />
+                </div>
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end", marginTop: "16px" }}>
+              <button
+                type="button"
+                onClick={() => setShowAddMatchModal(false)}
+                style={{ padding: "8px 14px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#f8fafc", color: "#334155", fontWeight: 800, cursor: "pointer" }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!newMatchFecha || !newMatchRival.trim()) return;
+                  const compLabel =
+                    newMatchComp === "COPA_REY"
+                      ? "Copa Rey"
+                      : newMatchComp === "COPA_CATALUNYA"
+                      ? "Copa Cat."
+                      : newMatchComp === "AMISTOSO"
+                      ? "Amistoso"
+                      : defaultLigaLabel;
+                  const jMatch = newMatchJornada.match(/\d+/);
+                  const newItem: PartidoMatch = {
+                    id: `${newMatchFecha}_${newMatchRival.trim()}`,
+                    fecha: newMatchFecha,
+                    rival: newMatchRival.trim().toUpperCase(),
+                    competicionTipo: newMatchComp,
+                    competicionLabel: compLabel,
+                    jornadaLabel: newMatchJornada.trim() || null,
+                    jornadaNum: jMatch ? parseInt(jMatch[0], 10) : null,
+                    localVisitante: newMatchLocVis,
+                    resultado: newMatchResultado.trim(),
+                    duracionMinutos: 90,
+                    esFuturo: false,
+                    sesionRef: {
+                      id: `manual_${newMatchFecha}`,
+                      fecha: newMatchFecha,
+                      rival: newMatchRival.trim().toUpperCase(),
+                      jornada: newMatchJornada.trim(),
+                    } as any,
+                  };
+                  const nextManual = [...manualPartidos.filter((m) => m.fecha !== newMatchFecha), newItem];
+                  setManualPartidos(nextManual);
+                  try {
+                    localStorage.setItem("informe_partidos_manuales_v1", JSON.stringify(nextManual));
+                  } catch (e) {}
+                  setShowAddMatchModal(false);
+                  setNewMatchRival("");
+                  setNewMatchResultado("");
+                }}
+                style={{ padding: "8px 14px", borderRadius: "8px", border: "none", background: "#0284c7", color: "#ffffff", fontWeight: 800, cursor: "pointer" }}
+              >
+                Guardar Partido
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
