@@ -3014,20 +3014,20 @@ export default function ReportPartidosPage() {
                   rowSpan={4}
                   style={{
                     border: "1px solid #cbd5e1",
-                    width: "36px",
-                    minWidth: "36px",
+                    width: "28px",
+                    minWidth: "28px",
                     background: "#e2e8f0",
                     color: "#0f172a",
                     fontWeight: 900,
-                    fontSize: "9px",
-                    lineHeight: "1.15",
+                    fontSize: "8px",
+                    lineHeight: "1.1",
                     textAlign: "center",
                     verticalAlign: "middle",
-                    padding: "4px 2px",
+                    padding: "2px 1px",
                   }}
                   title="Titularidades / Partidos jugados"
                 >
-                  TIT<br />/<br />JUG
+                  T/J
                 </th>
 
                 {/* RECUENTO SUMA MINUTOS */}
@@ -3364,14 +3364,14 @@ export default function ReportPartidosPage() {
                     <td
                       style={{
                         border: "1px solid #cbd5e1",
-                        width: "36px",
-                        minWidth: "36px",
+                        width: "28px",
+                        minWidth: "28px",
                         background: isTeam ? "#ffe4e6" : "#f8fafc",
                         color: isTeam ? "#9f1239" : "#0f172a",
                         fontWeight: 800,
-                        fontSize: "9.5px",
+                        fontSize: "8.5px",
                         textAlign: "center",
-                        padding: "2px 1px",
+                        padding: "1px 1px",
                       }}
                       title="Titularidades / Partidos jugados"
                     >
