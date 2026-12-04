@@ -3201,16 +3201,16 @@ export default function ReportPartidosPage() {
                         borderTop: topBorder,
                         background: cellBg,
                         color: cellTextColor,
-                        padding: "5px 3px 6px 3px",
-                        maxWidth: "115px",
-                        minWidth: "85px",
+                        padding: "2px 2px 4px 2px",
+                        maxWidth: "74px",
+                        minWidth: "60px",
                         overflow: "hidden",
                         position: "relative",
                         transition: "all 0.15s ease",
                       }}
                       title={`vs ${p.rival} (${isLocal ? "LOCAL - En casa" : isVisitante ? "VISITANTE - Fuera" : "Campo neutral"})\n${badge.tooltip}`}
                     >
-                      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "3px" }}>
+                      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
                         {/* BOTÓN EXCLUIR ALINEADO SUTILMENTE */}
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", width: "100%", padding: "0 2px" }}>
                           <button
@@ -3243,10 +3243,11 @@ export default function ReportPartidosPage() {
                               src={escudo || undefined}
                               alt={p.rival}
                               style={{
-                                width: "26px",
-                                height: "26px",
+                                width: "24px",
+                                height: "24px",
                                 objectFit: "contain",
                                 display: "inline-block",
+                                marginTop: "-4px",
                                 filter: isExcluded ? "grayscale(100%) opacity(40%)" : "none",
                               }}
                               onError={(e: any) => { e.currentTarget.style.display = "none"; }}
@@ -3256,16 +3257,22 @@ export default function ReportPartidosPage() {
                           );
                         })()}
 
-                        {/* NOMBRE DEL RIVAL EN MAYÚSCULAS */}
+                        {/* NOMBRE DEL RIVAL EN MAYÚSCULAS (2 LÍNEAS) */}
                         <div
                           style={{
                             overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
+                            whiteSpace: "normal",
+                            wordBreak: "break-word",
+                            lineHeight: "1.1",
+                            minHeight: "18px",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            textAlign: "center",
                             letterSpacing: "-0.2px",
                             fontWeight: 900,
-                            fontSize: "9px",
-                            maxWidth: "105px",
+                            fontSize: "8px",
+                            maxWidth: "68px",
                             color: cellTextColor,
                           }}
                         >
