@@ -380,6 +380,29 @@ export function setBlockInBloquesMap(
   return next;
 }
 
+export function isKnockoutMatch(
+  d: SesionDia,
+  eventBlocksMap?: Record<string, EventoBloque>
+): boolean {
+  const checkStr = (s?: string | null) =>
+    Boolean(s && /copa|rey|eliminatoria|ronda|playoff|rayo\s*vallecano/i.test(s));
+  if (checkStr((d as any).competicion) || checkStr(d.evento) || checkStr(d.rival)) return true;
+  const evCode = (d.evento || "").trim().toUpperCase();
+  if (evCode === "CR" || evCode === "CC") return true;
+  if (eventBlocksMap) {
+    for (let s = 0; s < 7; s++) {
+      const ev = eventBlocksMap[`${d.id}_slot_${s}`] || (d.fecha ? eventBlocksMap[`${d.fecha}_slot_${s}`] : undefined);
+      if (ev) {
+        const bt = (ev.tipo || "").trim().toUpperCase();
+        if (bt === "CR" || bt === "CC" || checkStr(ev.competicion) || checkStr(ev.orientacion)) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 export function getMatchResultStatus(
   d: SesionDia,
   eventBlocksMap?: Record<string, EventoBloque>
@@ -415,7 +438,14 @@ export function getMatchResultStatus(
   let status: "win" | "draw" | "loss" = "draw";
 
   if (goalsA === goalsB) {
-    status = "draw";
+    const upper = resultStr.toUpperCase();
+    if (/\(V\)|\(G\)|VICT|GAN/.test(upper)) {
+      status = "win";
+    } else if (/\(D\)|\(P\)|DERR|PERD/.test(upper)) {
+      status = "loss";
+    } else {
+      status = "draw";
+    }
   } else if (isVisitante) {
     status = goalsB > goalsA ? "win" : "loss";
   } else {
@@ -2538,6 +2568,12 @@ export function CalendarGrid({
 
   const [showTiposManagerModal, setShowTiposManagerModal] = useState<boolean>(false);
   const [eventoDetailModalTarget, setEventoDetailModalTarget] = useState<EventoBloque | null>(null);
+  const [knockoutTieModal, setKnockoutTieModal] = useState<{
+    dayId: string;
+    fecha: string;
+    rival: string;
+    rawScore: string;
+  } | null>(null);
 
   // Estado para la matriz de eventos copiados en portapapeles (Excel style 2D selection)
   const [eventClipboardMatrix, setEventClipboardMatrix] = useState<EventoBloque[][]>([]);
@@ -6058,6 +6094,27 @@ export function CalendarGrid({
                           onMouseDown={(e) => e.stopPropagation()}
                           onClick={(e) => e.stopPropagation()}
                           onChange={(e) => handleCellUpdate(d.id, "resultado_partido" as keyof SesionDia, e.target.value)}
+                          onBlur={(e) => {
+                            const val = e.target.value.trim();
+                            if (!val || !isKnockoutMatch(d, eventosBloquesMap)) return;
+                            const m = val.match(/(\d+)\s*[-:]\s*(\d+)/);
+                            if (!m) return;
+                            const gA = parseInt(m[1], 10);
+                            const gB = parseInt(m[2], 10);
+                            if (gA === gB && !/\(V\)|\(G\)|\(D\)|\(P\)|VICT|GAN|DERR|PERD/i.test(val)) {
+                              setKnockoutTieModal({
+                                dayId: d.id,
+                                fecha: d.fecha,
+                                rival: d.rival || "Partido",
+                                rawScore: val,
+                              });
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              (e.currentTarget as HTMLInputElement).blur();
+                            }
+                          }}
                           placeholder="0-0"
                           style={{
                             width: "48px",
@@ -9874,6 +9931,97 @@ export function CalendarGrid({
       )}
 
       {/* MODAL 2: ACCEDER DENTRO DEL EVENTO / DETALLE Y EDICIÓN DE SESIÓN (BOTÓN 🔲 EN FILA 9) */}
+      {knockoutTieModal && (
+        <div
+          className="no-print"
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.55)",
+            backdropFilter: "blur(3px)",
+            zIndex: 10000,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "16px",
+          }}
+          onClick={() => setKnockoutTieModal(null)}
+        >
+          <div
+            style={{
+              background: "#ffffff",
+              borderRadius: "14px",
+              padding: "20px",
+              width: "100%",
+              maxWidth: "380px",
+              boxShadow: "0 20px 40px -10px rgba(0, 0, 0, 0.3)",
+              border: "1px solid #cbd5e1",
+              textAlign: "center",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 style={{ margin: "0 0 6px 0", fontSize: "15px", fontWeight: 900, color: "#0f172a" }}>
+              Eliminatoria empatada ({knockoutTieModal.rawScore})
+            </h3>
+            <p style={{ margin: "0 0 16px 0", fontSize: "12px", color: "#475569", fontWeight: 600 }}>
+              {knockoutTieModal.rival} · {knockoutTieModal.fecha}
+              <br />
+              En Copa del Rey no hay empate. ¿Se ganó o se perdió?
+            </p>
+            <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
+              <button
+                type="button"
+                onClick={() => {
+                  handleCellUpdate(
+                    knockoutTieModal.dayId,
+                    "resultado_partido" as keyof SesionDia,
+                    `${knockoutTieModal.rawScore} (V)`
+                  );
+                  setKnockoutTieModal(null);
+                }}
+                style={{
+                  flex: 1,
+                  padding: "10px 12px",
+                  borderRadius: "8px",
+                  border: "1px solid #86efac",
+                  background: "#dcfce7",
+                  color: "#15803d",
+                  fontWeight: 900,
+                  fontSize: "12.5px",
+                  cursor: "pointer",
+                }}
+              >
+                ✅ Ganado
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleCellUpdate(
+                    knockoutTieModal.dayId,
+                    "resultado_partido" as keyof SesionDia,
+                    `${knockoutTieModal.rawScore} (D)`
+                  );
+                  setKnockoutTieModal(null);
+                }}
+                style={{
+                  flex: 1,
+                  padding: "10px 12px",
+                  borderRadius: "8px",
+                  border: "1px solid #fca5a5",
+                  background: "#fee2e2",
+                  color: "#b91c1c",
+                  fontWeight: 900,
+                  fontSize: "12.5px",
+                  cursor: "pointer",
+                }}
+              >
+                ❌ Perdido
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {eventoDetailModalTarget && (
         <EventoDetailEditModal
           target={eventoDetailModalTarget}
