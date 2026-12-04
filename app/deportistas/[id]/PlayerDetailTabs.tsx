@@ -2510,9 +2510,10 @@ export default function PlayerDetailTabs({
       try {
         // Eliminar del registro detallado global
         const raw = localStorage.getItem("lesiones_registro_detallado_v1");
+        let nextList: any[] = [];
         if (raw) {
           const list: any[] = JSON.parse(raw);
-          const nextList = list.filter(
+          nextList = list.filter(
             (r) => !(r.jugador_id === jugador.id && r.fecha === les.fechaInicio)
           );
           localStorage.setItem("lesiones_registro_detallado_v1", JSON.stringify(nextList));
