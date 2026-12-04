@@ -772,6 +772,40 @@ export default function ReportPartidosPage() {
     }
   };
 
+  const handleToggleTitular = async (j: Jugador, p: PartidoMatch, currentMins: number, currentEsTitular: boolean) => {
+    const newTitular = currentEsTitular ? "S" : "T";
+    const manualItem = { minutos: currentMins, duracion: currentMins, realiza: currentMins > 0, titularidad: newTitular, manual: true };
+
+    const nextMinMap = { ...(minutesMap || {}) };
+    const kMain = `${j.id}_${p.fecha}_Pa`;
+    const kBase = `${j.id}_${p.fecha}`;
+    const kEv = `${j.id}_${p.fecha}_${p.id}`;
+    nextMinMap[kMain] = manualItem;
+    nextMinMap[kBase] = manualItem;
+    nextMinMap[kEv] = manualItem;
+
+    setMinutesMap(nextMinMap);
+    try {
+      localStorage.setItem("player_event_minutes_map_v1", JSON.stringify(nextMinMap));
+      window.dispatchEvent(new Event("storage"));
+    } catch (e) {}
+
+    try {
+      await Promise.all([
+        saveMatchMinutesServer([{ jugador_id: j.id, fecha: p.fecha, minutos: currentMins, titularidad: newTitular }]),
+        saveMinutosJugadorEvento({
+          jugadorId: j.id,
+          fecha: p.fecha,
+          eventoId: "Pa",
+          minutos: currentMins,
+          realiza: currentMins > 0,
+        }),
+      ]);
+    } catch (e) {
+      console.error("Error guardando titularidad:", e);
+    }
+  };
+
   const handleUpdatePlayerMinutes = async (
     j: Jugador,
     p: PartidoMatch,
@@ -3392,7 +3426,34 @@ export default function ReportPartidosPage() {
                           ) : (
                             <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: "100%" }}>
                               <span>{mins}</span>
-                              {esTitular && (
+                              {!isTeam && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleToggleTitular(j, p, mins, esTitular);
+                                  }}
+                                  style={{
+                                    position: "absolute",
+                                    right: "1px",
+                                    top: "50%",
+                                    transform: "translateY(-50%)",
+                                    background: "transparent",
+                                    border: "none",
+                                    padding: "0 2px",
+                                    cursor: "pointer",
+                                    fontSize: esTitular ? "9.5px" : "9px",
+                                    fontWeight: 900,
+                                    lineHeight: 1,
+                                    color: esTitular ? (mins >= 75 ? "#1e3a8a" : "#0284c7") : "#94a3b8",
+                                    opacity: esTitular ? 0.95 : 0.45,
+                                  }}
+                                  title={esTitular ? "Titular (clic para quitar T)" : "Suplente (clic para poner T)"}
+                                >
+                                  {esTitular ? "T" : "·"}
+                                </button>
+                              )}
+                              {isTeam && esTitular && (
                                 <span
                                   style={{
                                     position: "absolute",
@@ -3402,10 +3463,9 @@ export default function ReportPartidosPage() {
                                     fontSize: "9.5px",
                                     fontWeight: 900,
                                     lineHeight: 1,
-                                    color: isTeam ? "inherit" : (mins >= 75 ? "#1e3a8a" : "#0284c7"),
+                                    color: "inherit",
                                     opacity: 0.9,
                                   }}
-                                  title="Titular (acumula >45 min o asignado)"
                                 >
                                   T
                                 </span>
