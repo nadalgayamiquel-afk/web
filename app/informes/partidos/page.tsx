@@ -1498,6 +1498,14 @@ export default function ReportPartidosPage() {
             }
           }
         }
+        if (locVis === "-") {
+          const rivUp = rivalRaw.toUpperCase();
+          if (rivUp.includes("VILLARREAL") || rivUp.includes("RAYO VALLECANO") || rivUp.includes("SANT ANDREU")) {
+            locVis = "L";
+          } else if (rivUp.includes("AGUILAS") || rivUp.includes("ÁGUILAS")) {
+            locVis = "V";
+          }
+        }
       }
 
       const rivalClean = rivalRaw.replace(/^(@|vs|v\.?s\.?)\s*/i, "").trim() || "Rival por confirmar";
