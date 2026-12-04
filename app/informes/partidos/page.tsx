@@ -814,13 +814,23 @@ export default function ReportPartidosPage() {
   ) => {
     if (j.id === "TEAM" || p.esFuturo) return;
 
-    const promptMsg = `Minutos de ${(j.apodo || j.nombre || "").toUpperCase()} vs ${p.rival} (${p.fecha}):\n(Introduce los minutos jugados, ej: 90, 45, 0)`;
-    const input = window.prompt(promptMsg, String(currentMins ?? 0));
+    const promptMsg = `Minutos de ${(j.apodo || j.nombre || "").toUpperCase()} vs ${p.rival} (${p.fecha}):\n(Ej: 90, 45, 0 — o añade T/S: "35 T", "60 S")`;
+    const input = window.prompt(promptMsg, `${currentMins ?? 0}${currentTitular ? " T" : ""}`);
     if (input === null) return;
-    const num = parseInt(input.trim(), 10);
+    const rawUp = input.trim().toUpperCase();
+    const numMatch = rawUp.match(/\d+/);
+    const num = numMatch ? parseInt(numMatch[0], 10) : NaN;
     if (isNaN(num) || num < 0) return;
 
-    const newTitular = num > 45 ? "T" : (num > 0 ? "S" : "");
+    const newTitular = /\bT\b|\d\s*T$/.test(rawUp)
+      ? "T"
+      : /\bS\b|\d\s*S$/.test(rawUp)
+      ? "S"
+      : num > 45
+      ? "T"
+      : num > 0
+      ? "S"
+      : "";
     const manualItem = { minutos: num, duracion: num, realiza: num > 0, titularidad: newTitular, manual: true };
 
     // 1. Actualizar TODAS las claves de (jugador, fecha) en el mapa reactivo para evitar conflictos con _Pa/_partido/UUID
@@ -3449,7 +3459,8 @@ export default function ReportPartidosPage() {
                                     transform: "translateY(-50%)",
                                     background: "transparent",
                                     border: "none",
-                                    padding: "0 2px",
+                                    padding: "3px 6px",
+                                    zIndex: 5,
                                     cursor: "pointer",
                                     fontSize: esTitular ? "9.5px" : "9px",
                                     fontWeight: 900,
