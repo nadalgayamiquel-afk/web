@@ -1430,6 +1430,39 @@ export default function ReportPartidosPage() {
           locVis = "V";
         } else if (rivalRaw.startsWith("vs") || rivalRaw.toLowerCase().includes("local") || rivalRaw.toLowerCase().includes("(l)")) {
           locVis = "L";
+        } else if (bloquesMap) {
+          for (let slot = 0; slot < 6; slot++) {
+            const b = bloquesMap[`${fecha}_slot_${slot}`] || (s.id ? bloquesMap[`${s.id}_slot_${slot}`] : null);
+            if (!b || !b.tipo) continue;
+            const bt = String(b.tipo).trim().toUpperCase();
+            const isMatchBlk = ["PA", "PL", "PV", "PAL", "PAV", "PAAM", "CR", "CC", "PARTIDO"].includes(bt) || bt.startsWith("PA");
+            if (!isMatchBlk) continue;
+            const lugarUp = String(b.lugar || "").trim().toUpperCase();
+            const comUp = String(b.comentario || "").trim().toUpperCase();
+            if (
+              lugarUp.includes("NOU SARDENYA") ||
+              lugarUp.includes("SARDENYA") ||
+              lugarUp.includes("CAN DRAG") ||
+              lugarUp.includes("RCDE") ||
+              lugarUp.includes("BARCELONA") ||
+              lugarUp.includes("LOCAL")
+            ) {
+              locVis = "L";
+              break;
+            }
+            if (/^CE\s*EUROPA\s+VS\b/i.test(comUp)) {
+              locVis = "L";
+              break;
+            }
+            if (/\bVS\s+CE\s*EUROPA$/i.test(comUp)) {
+              locVis = "V";
+              break;
+            }
+            if (lugarUp && !lugarUp.includes("CONFIRMAR") && !lugarUp.includes("DEFINIR") && lugarUp !== "-") {
+              locVis = "V";
+              break;
+            }
+          }
         }
       }
 
@@ -2922,25 +2955,25 @@ export default function ReportPartidosPage() {
                   </span>
                 </th>
 
-                {/* TITULARES / CONVOCADOS */}
+                {/* TITULARES / JUGADOS */}
                 <th
                   rowSpan={4}
                   style={{
                     border: "1px solid #cbd5e1",
-                    width: "42px",
-                    minWidth: "42px",
+                    width: "36px",
+                    minWidth: "36px",
                     background: "#e2e8f0",
                     color: "#0f172a",
                     fontWeight: 900,
-                    fontSize: "9.5px",
-                    lineHeight: "1.2",
+                    fontSize: "9px",
+                    lineHeight: "1.15",
                     textAlign: "center",
                     verticalAlign: "middle",
                     padding: "4px 2px",
                   }}
-                  title="Partidos titular / Partidos convocado"
+                  title="Titularidades / Partidos jugados"
                 >
-                  TIT<br />/<br />CONV
+                  TIT<br />/<br />JUG
                 </th>
 
                 {/* RECUENTO SUMA MINUTOS */}
@@ -3273,34 +3306,35 @@ export default function ReportPartidosPage() {
                       {(j.apodo || j.nombre || "").toUpperCase()}
                     </td>
 
-                    {/* TITULARES / CONVOCADOS */}
+                    {/* TITULARES / JUGADOS */}
                     <td
                       style={{
                         border: "1px solid #cbd5e1",
-                        width: "42px",
-                        minWidth: "42px",
+                        width: "36px",
+                        minWidth: "36px",
                         background: isTeam ? "#ffe4e6" : "#f8fafc",
                         color: isTeam ? "#9f1239" : "#0f172a",
                         fontWeight: 800,
-                        fontSize: "10px",
+                        fontSize: "9.5px",
                         textAlign: "center",
+                        padding: "2px 1px",
                       }}
-                      title="Partidos titular / Partidos convocado"
+                      title="Titularidades / Partidos jugados"
                     >
                       {isTeam
                         ? "-"
                         : (() => {
                             let tit = 0;
-                            let conv = 0;
+                            let jug = 0;
                             partidosFiltrados.forEach((p) => {
                               if (p.esFuturo || partidosExcluidos.has(p.id)) return;
                               const c: any = matrixCellData.get(`${j.id}_${p.id}`);
                               if (c) {
                                 if (c.esTitular) tit++;
-                                if (c.convocado || c.mins > 0 || c.esTitular) conv++;
+                                if (c.mins > 0) jug++;
                               }
                             });
-                            return `${tit}/${conv}`;
+                            return `${tit}/${jug}`;
                           })()}
                     </td>
 
