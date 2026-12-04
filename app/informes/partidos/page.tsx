@@ -2195,7 +2195,7 @@ export default function ReportPartidosPage() {
         </div>
 
         {/* ESPACIO PARA COMENTARIO GENERAL */}
-        <div style={{ marginBottom: "14px" }}>
+        <div className={!reportComment.trim() ? "no-print" : ""} style={{ marginBottom: "14px" }}>
           <div style={{ fontSize: "11px", fontWeight: 800, color: "#475569", marginBottom: "4px" }}>
             📝 Observaciones / Comentario de Partidos:
           </div>
@@ -3850,6 +3850,11 @@ export default function ReportPartidosPage() {
             background: #ffffff !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
+            margin: 0 !important;
+            padding: 0 !important;
+          }
+          main {
+            padding: 4px 8px !important;
           }
           .no-print {
             display: none !important;
@@ -3860,8 +3865,21 @@ export default function ReportPartidosPage() {
             padding: 0 !important;
             width: 100% !important;
           }
+          .informe-anual-report-card h1 {
+            font-size: 14px !important;
+            margin: 0 !important;
+          }
           table {
             width: 100% !important;
+            font-size: 8.5px !important;
+          }
+          table th,
+          table td {
+            padding: 1.5px 2px !important;
+            line-height: 1.15 !important;
+          }
+          table tbody tr {
+            height: 16px !important;
           }
         }
       `}</style>
