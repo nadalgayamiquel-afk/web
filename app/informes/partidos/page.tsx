@@ -2977,6 +2977,27 @@ export default function ReportPartidosPage() {
                   </span>
                 </th>
 
+                {/* TITULARES / CONVOCADOS */}
+                <th
+                  rowSpan={4}
+                  style={{
+                    border: "1px solid #cbd5e1",
+                    width: "42px",
+                    minWidth: "42px",
+                    background: "#e2e8f0",
+                    color: "#0f172a",
+                    fontWeight: 900,
+                    fontSize: "9.5px",
+                    lineHeight: "1.2",
+                    textAlign: "center",
+                    verticalAlign: "middle",
+                    padding: "4px 2px",
+                  }}
+                  title="Partidos titular / Partidos convocado"
+                >
+                  TIT<br />/<br />CONV
+                </th>
+
                 {/* RECUENTO SUMA MINUTOS */}
                 <th
                   rowSpan={4}
@@ -3305,6 +3326,37 @@ export default function ReportPartidosPage() {
                       title={j.posicion ? `${(j.apodo || j.nombre || "").toUpperCase()} · ${j.posicion}` : j.nombre}
                     >
                       {(j.apodo || j.nombre || "").toUpperCase()}
+                    </td>
+
+                    {/* TITULARES / CONVOCADOS */}
+                    <td
+                      style={{
+                        border: "1px solid #cbd5e1",
+                        width: "42px",
+                        minWidth: "42px",
+                        background: isTeam ? "#ffe4e6" : "#f8fafc",
+                        color: isTeam ? "#9f1239" : "#0f172a",
+                        fontWeight: 800,
+                        fontSize: "10px",
+                        textAlign: "center",
+                      }}
+                      title="Partidos titular / Partidos convocado"
+                    >
+                      {isTeam
+                        ? "-"
+                        : (() => {
+                            let tit = 0;
+                            let conv = 0;
+                            partidosFiltrados.forEach((p) => {
+                              if (p.esFuturo || partidosExcluidos.has(p.id)) return;
+                              const c: any = matrixCellData.get(`${j.id}_${p.id}`);
+                              if (c) {
+                                if (c.esTitular) tit++;
+                                if (c.convocado || c.mins > 0 || c.esTitular) conv++;
+                              }
+                            });
+                            return `${tit}/${conv}`;
+                          })()}
                     </td>
 
                     {/* RECUENTO DE LA SUMA TOTAL DE MINUTOS */}
