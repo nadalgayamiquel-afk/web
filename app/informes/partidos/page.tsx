@@ -108,28 +108,6 @@ export function getResultBadge(
     const scoreStr = `${goalsA} - ${goalsB}`;
 
     if (goalsA === goalsB) {
-      if (/\(V\)|\(G\)|VICT|GAN/.test(clean)) {
-        return {
-          bg: "#dcfce7",
-          text: "#15803d",
-          border: "#86efac",
-          label: `V · ${scoreStr}`,
-          marcador: scoreStr,
-          outcome: "VICTORIA",
-          tooltip: `Victoria (${scoreStr})`,
-        };
-      }
-      if (/\(D\)|\(P\)|DERR|PERD/.test(clean)) {
-        return {
-          bg: "#fee2e2",
-          text: "#b91c1c",
-          border: "#fca5a5",
-          label: `D · ${scoreStr}`,
-          marcador: scoreStr,
-          outcome: "DERROTA",
-          tooltip: `Derrota (${scoreStr})`,
-        };
-      }
       return {
         bg: "#fef9c3",
         text: "#854d0e",
@@ -1452,39 +1430,6 @@ export default function ReportPartidosPage() {
           locVis = "V";
         } else if (rivalRaw.startsWith("vs") || rivalRaw.toLowerCase().includes("local") || rivalRaw.toLowerCase().includes("(l)")) {
           locVis = "L";
-        } else if (bloquesMap) {
-          for (let slot = 0; slot < 6; slot++) {
-            const b = bloquesMap[`${fecha}_slot_${slot}`] || (s.id ? bloquesMap[`${s.id}_slot_${slot}`] : null);
-            if (!b || !b.tipo) continue;
-            const bt = String(b.tipo).trim().toUpperCase();
-            const isMatchBlk = ["PA", "PL", "PV", "PAL", "PAV", "PAAM", "CR", "CC", "PARTIDO"].includes(bt) || bt.startsWith("PA");
-            if (!isMatchBlk) continue;
-            const lugarUp = String(b.lugar || "").trim().toUpperCase();
-            const comUp = String(b.comentario || "").trim().toUpperCase();
-            if (
-              lugarUp.includes("NOU SARDENYA") ||
-              lugarUp.includes("SARDENYA") ||
-              lugarUp.includes("CAN DRAG") ||
-              lugarUp.includes("RCDE") ||
-              lugarUp.includes("BARCELONA") ||
-              lugarUp.includes("LOCAL")
-            ) {
-              locVis = "L";
-              break;
-            }
-            if (/^CE\s*EUROPA\s+VS\b/i.test(comUp)) {
-              locVis = "L";
-              break;
-            }
-            if (/\bVS\s+CE\s*EUROPA$/i.test(comUp)) {
-              locVis = "V";
-              break;
-            }
-            if (lugarUp && !lugarUp.includes("CONFIRMAR") && !lugarUp.includes("DEFINIR") && lugarUp !== "-") {
-              locVis = "V";
-              break;
-            }
-          }
         }
       }
 
