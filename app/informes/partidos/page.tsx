@@ -924,7 +924,8 @@ export default function ReportPartidosPage() {
       for (let slot = 0; slot < 6; slot++) {
         const b = bloquesMap[`${s.fecha}_slot_${slot}`] || (s.id ? bloquesMap[`${s.id}_slot_${slot}`] : null);
         if (b && (isPartidoCode(b.tipo) || String(b.tipo || "").toUpperCase().includes("PA"))) {
-          if (b.duracion && Number(b.duracion) > 0) return Number(b.duracion);
+          if (b.duracion && Number(b.duracion) >= 90) return Number(b.duracion);
+          return 90;
         }
       }
     }
