@@ -1429,7 +1429,7 @@ export default function ReportPartidosPage() {
 
       const fecha = s.fecha;
       let compLabel = defaultLigaLabel;
-      if (compTipo === "COPA_REY") compLabel = "Copa Rey";
+      if (compTipo === "COPA_REY") compLabel = "Copa Del Rey";
       else if (compTipo === "COPA_CATALUNYA") compLabel = "Copa Cat.";
       else if (compTipo === "AMISTOSO") compLabel = "Amistoso";
 
@@ -1590,6 +1590,7 @@ export default function ReportPartidosPage() {
           else if (p.fecha === "2026-10-11" || rivNorm.includes("algeciras")) explicitJ = 6;
           else if (p.fecha === "2026-10-16" || p.fecha === "2026-10-18" || rivNorm.includes("cartagena")) explicitJ = 7;
           else if (p.fecha === "2026-10-23" || p.fecha === "2026-10-25" || rivNorm.includes("zaragoza")) explicitJ = 8;
+          else if (p.fecha === "2026-11-21" || rivNorm.includes("aguilas") || rivNorm.includes("águilas")) explicitJ = 13;
           else if (p.semana && p.semana >= 8) explicitJ = p.semana - 7;
         }
 
