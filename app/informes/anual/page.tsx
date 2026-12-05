@@ -651,7 +651,7 @@ function InformeMesocicloContent() {
     }
     return "barras";
   });
-  const [anualGroupMode, setAnualGroupMode] = useState<"microciclos" | "dias">("microciclos");
+  const [anualGroupMode, setAnualGroupMode] = useState<"microciclos" | "dias">("dias");
   const [zoomStartIdx, setZoomStartIdx] = useState<number>(0);
   const [zoomEndIdx, setZoomEndIdx] = useState<number>(0);
   const [chart2Type, setChart2Type] = useState<"barras" | "lineas">(() => {
