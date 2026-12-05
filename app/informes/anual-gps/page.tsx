@@ -993,7 +993,8 @@ function InformeMesocicloContent() {
         const ddmm = `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
         const dayMc: CustomMicrocycleDef = { id: fecha, nombre: ddmm, start: fecha, end: fecha };
         const sesInfo = sesionesByFecha[fecha];
-        const mdVal = String(sesInfo?.md || "").trim();
+        const rawMd = String(sesInfo?.md || "").trim();
+        const mdShort = rawMd.toUpperCase() === "MD" ? "MD" : rawMd.replace(/\s*MD$/i, "").trim();
         const rivalName = String(sesInfo?.rival || "").trim();
         let rivalEscudo: string | null = null;
         if (rivalName && rivalesEscudos.length > 0) {
@@ -1015,10 +1016,10 @@ function InformeMesocicloContent() {
 
         return {
           id: fecha,
-          name: mdVal ? `${ddmm} ${mdVal}` : ddmm,
+          name: mdShort ? `${ddmm}|${mdShort}` : ddmm,
           dateLabel: ddmm,
-          md: mdVal,
-          isMD: mdVal.toUpperCase() === "MD" || Boolean(rivalName),
+          md: mdShort,
+          isMD: mdShort.toUpperCase() === "MD" || Boolean(rivalName),
           abbr: "",
           tipo: "",
           fullName: fecha,
@@ -1119,7 +1120,8 @@ function InformeMesocicloContent() {
         const ddmm = `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
         const dayMc: CustomMicrocycleDef = { id: fecha, nombre: ddmm, start: fecha, end: fecha };
         const sesInfo = sesionesByFecha[fecha];
-        const mdVal = String(sesInfo?.md || "").trim();
+        const rawMd = String(sesInfo?.md || "").trim();
+        const mdShort = rawMd.toUpperCase() === "MD" ? "MD" : rawMd.replace(/\s*MD$/i, "").trim();
         const rivalName = String(sesInfo?.rival || "").trim();
         let rivalEscudo: string | null = null;
         if (rivalName && rivalesEscudos.length > 0) {
@@ -1141,10 +1143,10 @@ function InformeMesocicloContent() {
 
         return {
           id: fecha,
-          name: mdVal ? `${ddmm} ${mdVal}` : ddmm,
+          name: mdShort ? `${ddmm}|${mdShort}` : ddmm,
           dateLabel: ddmm,
-          md: mdVal,
-          isMD: mdVal.toUpperCase() === "MD" || Boolean(rivalName),
+          md: mdShort,
+          isMD: mdShort.toUpperCase() === "MD" || Boolean(rivalName),
           abbr: "",
           tipo: "",
           fullName: fecha,
