@@ -946,9 +946,66 @@ function InformeMesocicloContent() {
     return Math.round(avg * 10) / 10;
   };
 
-  // Datos para Gráfico 1 (Barras o Líneas con abreviaturas M, L, C, DP)
+  // Datos para Gráfico 1 (Barras o Líneas: por Microciclos o por Días Llenos y Vacíos con zoom)
   const chart1Data = useMemo(() => {
     const isPlayer = subView === "jugador" && Boolean(jugador);
+
+    if (anualGroupMode === "dias") {
+      const mcs = activeMicrocycles.length > 0 ? activeMicrocycles : allMicrocycles;
+      const starts = mcs.map((m) => m.start).filter(Boolean).sort();
+      const ends = mcs.map((m) => m.end).filter(Boolean).sort();
+      if (starts.length === 0 || ends.length === 0) return [];
+
+      const startD = new Date(starts[0] + "T12:00:00");
+      const endD = new Date(ends[ends.length - 1] + "T12:00:00");
+      const fullDates: string[] = [];
+      for (let dt = new Date(startD); dt <= endD; dt.setDate(dt.getDate() + 1)) {
+        fullDates.push(dt.toISOString().slice(0, 10));
+      }
+
+      const maxI = Math.max(0, fullDates.length - 1);
+      const sIdx = Math.min(zoomStartIdx, maxI);
+      const eIdx = Math.max(sIdx, Math.min(zoomEndIdx === 0 && maxI > 0 ? maxI : zoomEndIdx, maxI));
+      const visibleDates = fullDates.slice(sIdx, eIdx + 1);
+
+      const dayData = visibleDates.map((fecha) => {
+        const recs = (teamGpsRecords || []).filter((r: any) => r.fecha === fecha);
+        const calcVal = (metric: string, onlyPlayer: boolean) => {
+          const filtered = onlyPlayer && jugador ? recs.filter((r: any) => r.jugador_id === jugador.id) : recs;
+          if (filtered.length === 0) return 0;
+          const vals = filtered.map((r: any) => Number(r[metric] ?? 0)).filter((v: number) => !isNaN(v));
+          if (vals.length === 0) return 0;
+          const sum = vals.reduce((a: number, b: number) => a + b, 0);
+          return Math.round((sum / vals.length) * 10) / 10;
+        };
+
+        const y1 = calcVal(chart1LeftMetric, isPlayer);
+        const y2 = calcVal(chart1RightMetric, isPlayer);
+        const teamY1 = calcVal(chart1LeftMetric, false);
+        const teamY2 = calcVal(chart1RightMetric, false);
+        const ddmm = `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
+
+        return {
+          id: fecha,
+          name: ddmm,
+          dateLabel: ddmm,
+          abbr: "",
+          tipo: "",
+          fullName: fecha,
+          Y1: y1,
+          Y2: y2,
+          Y1_team: teamY1,
+          Y2_team: teamY2,
+          microcycle: null as any,
+        };
+      });
+
+      if (chart1SortMode === "valor") {
+        return [...dayData].sort((a, b) => b.Y1 - a.Y1);
+      }
+      return dayData;
+    }
+
     const data = activeMicrocycles.map((mc) => {
       const s = formatDateDDMM(mc.start);
       const e = formatDateDDMM(mc.end);
@@ -993,6 +1050,10 @@ function InformeMesocicloContent() {
     chart1RightMetric,
     chart1SortMode,
     teamGpsRecords,
+    anualGroupMode,
+    zoomStartIdx,
+    zoomEndIdx,
+    allMicrocycles,
     gpsFilter,
   ]);
 
