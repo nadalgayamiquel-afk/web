@@ -7,6 +7,7 @@ import { getActiveJugadores, getGpsDatosReport, getOptimizadorSessionNumber, get
 import { comparePlayersByTacticalPosition } from "@/app/lib/posiciones";
 import { ReportNav } from "@/app/informes/ReportNav";
 import { useReportClubInfo } from "@/app/lib/useReportClubInfo";
+import { getStoredRivales, findRivalEscudoUrl } from "@/app/lib/rivales";
 import {
   useFavoriteGpsVariables,
   calculateGpsMetricValue,
@@ -996,12 +997,9 @@ function InformeMesocicloContent() {
         const rawMd = String(sesInfo?.md || "").trim();
         const mdShort = rawMd.toUpperCase() === "MD" ? "MD" : rawMd.replace(/\s*MD$/i, "").trim();
         const rivalName = String(sesInfo?.rival || "").trim();
-        let rivalEscudo: string | null = null;
-        if (rivalName && rivalesEscudos.length > 0) {
-          const rUp = rivalName.toUpperCase();
-          const found = rivalesEscudos.find((r) => r?.nombre && (r.nombre.toUpperCase() === rUp || rUp.includes(r.nombre.toUpperCase()) || r.nombre.toUpperCase().includes(rUp)));
-          if (found) rivalEscudo = found.escudo_url || found.escudoUrl || null;
-        }
+        const storedRivales = typeof window !== "undefined" ? getStoredRivales() : [];
+        const allRivales = [...rivalesEscudos, ...storedRivales];
+        let rivalEscudo: string | null = rivalName ? findRivalEscudoUrl(rivalName, allRivales as any) : null;
         if (!rivalEscudo && rivalName.toUpperCase().includes("RAYO VALLECANO")) {
           rivalEscudo = "https://tmssl.akamaized.net//images/wappen/head/367.png";
         }
@@ -1129,12 +1127,9 @@ function InformeMesocicloContent() {
         const rawMd = String(sesInfo?.md || "").trim();
         const mdShort = rawMd.toUpperCase() === "MD" ? "MD" : rawMd.replace(/\s*MD$/i, "").trim();
         const rivalName = String(sesInfo?.rival || "").trim();
-        let rivalEscudo: string | null = null;
-        if (rivalName && rivalesEscudos.length > 0) {
-          const rUp = rivalName.toUpperCase();
-          const found = rivalesEscudos.find((r) => r?.nombre && (r.nombre.toUpperCase() === rUp || rUp.includes(r.nombre.toUpperCase()) || r.nombre.toUpperCase().includes(rUp)));
-          if (found) rivalEscudo = found.escudo_url || found.escudoUrl || null;
-        }
+        const storedRivales = typeof window !== "undefined" ? getStoredRivales() : [];
+        const allRivales = [...rivalesEscudos, ...storedRivales];
+        let rivalEscudo: string | null = rivalName ? findRivalEscudoUrl(rivalName, allRivales as any) : null;
         if (!rivalEscudo && rivalName.toUpperCase().includes("RAYO VALLECANO")) {
           rivalEscudo = "https://tmssl.akamaized.net//images/wappen/head/367.png";
         }
