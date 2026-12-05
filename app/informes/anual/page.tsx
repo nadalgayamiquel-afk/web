@@ -972,7 +972,16 @@ function InformeMesocicloContent() {
         const ddmm = `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
         const dayMc: CustomMicrocycleDef = { id: fecha, nombre: ddmm, start: fecha, end: fecha, days: [] };
         const matchedDay = mcs.flatMap((m: any) => m.days || []).find((d: any) => d?.fecha === fecha);
-        const rivalName = String(matchedDay?.rival || "").trim();
+        let rivalName = String(matchedDay?.rival || "").trim();
+        if (!rivalName && typeof window !== "undefined") {
+          try {
+            const rawR = localStorage.getItem("rival_evento_map_v1");
+            if (rawR) {
+              const rMap = JSON.parse(rawR);
+              if (rMap[fecha]?.rival) rivalName = String(rMap[fecha].rival).trim();
+            }
+          } catch {}
+        }
         const rivalEscudo = rivalName ? findRivalEscudoUrl(rivalName, rivalesList) : null;
         const y1 = isPlayer
           ? getPlayerValInMicrocycle(jugador!.id, dayMc, chart1LeftMetric)
@@ -2419,11 +2428,14 @@ function InformeMesocicloContent() {
                   <div style={{ position: "relative", height: "22px", display: "flex", alignItems: "center" }}>
                     <div style={{ position: "absolute", left: 0, right: 0, height: "5px", background: "#e2e8f0", borderRadius: "999px" }} />
                     <div style={{ position: "absolute", left: `${(sIdx / maxI) * 100}%`, width: `${((eIdx - sIdx) / maxI) * 100}%`, height: "5px", background: "#0284c7", borderRadius: "999px" }} />
-                    <input type="range" className="dual-range-input" min={0} max={maxI} value={sIdx} onChange={(e) => setZoomStartIdx(Math.min(Number(e.target.value), eIdx))} style={{ position: "absolute", width: "100%", accentColor: "#1e3a8a", pointerEvents: "none" }} />
-                    <input type="range" className="dual-range-input" min={0} max={maxI} value={eIdx} onChange={(e) => setZoomEndIdx(Math.max(Number(e.target.value), sIdx))} style={{ position: "absolute", width: "100%", accentColor: "#e11d48", pointerEvents: "none" }} />
+                    <input type="range" className="dual-range-input" min={0} max={maxI} value={sIdx} onChange={(e) => setZoomStartIdx(Math.min(Number(e.target.value), eIdx))} style={{ position: "absolute", width: "100%", pointerEvents: "none" }} />
+                    <input type="range" className="dual-range-input" min={0} max={maxI} value={eIdx} onChange={(e) => setZoomEndIdx(Math.max(Number(e.target.value), sIdx))} style={{ position: "absolute", width: "100%", pointerEvents: "none" }} />
                     <style>{`
-                      .dual-range-input::-webkit-slider-thumb { pointer-events: auto; cursor: pointer; }
-                      .dual-range-input::-moz-range-thumb { pointer-events: auto; cursor: pointer; }
+                      .dual-range-input { -webkit-appearance: none; appearance: none; background: transparent; margin: 0; }
+                      .dual-range-input::-webkit-slider-runnable-track { background: transparent; height: 5px; }
+                      .dual-range-input::-moz-range-track { background: transparent; height: 5px; }
+                      .dual-range-input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; pointer-events: auto; cursor: pointer; width: 16px; height: 16px; border-radius: 50%; background: #1e3a8a; border: 2px solid #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.3); margin-top: -5.5px; }
+                      .dual-range-input::-moz-range-thumb { pointer-events: auto; cursor: pointer; width: 16px; height: 16px; border-radius: 50%; background: #1e3a8a; border: 2px solid #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
                     `}</style>
                   </div>
                 </div>
@@ -2874,11 +2886,14 @@ function InformeMesocicloContent() {
                   <div style={{ position: "relative", height: "22px", display: "flex", alignItems: "center" }}>
                     <div style={{ position: "absolute", left: 0, right: 0, height: "5px", background: "#e2e8f0", borderRadius: "999px" }} />
                     <div style={{ position: "absolute", left: `${(sIdx / maxI) * 100}%`, width: `${((eIdx - sIdx) / maxI) * 100}%`, height: "5px", background: "#0284c7", borderRadius: "999px" }} />
-                    <input type="range" className="dual-range-input" min={0} max={maxI} value={sIdx} onChange={(e) => setZoomStartIdx(Math.min(Number(e.target.value), eIdx))} style={{ position: "absolute", width: "100%", accentColor: "#1e3a8a", pointerEvents: "none" }} />
-                    <input type="range" className="dual-range-input" min={0} max={maxI} value={eIdx} onChange={(e) => setZoomEndIdx(Math.max(Number(e.target.value), sIdx))} style={{ position: "absolute", width: "100%", accentColor: "#e11d48", pointerEvents: "none" }} />
+                    <input type="range" className="dual-range-input" min={0} max={maxI} value={sIdx} onChange={(e) => setZoomStartIdx(Math.min(Number(e.target.value), eIdx))} style={{ position: "absolute", width: "100%", pointerEvents: "none" }} />
+                    <input type="range" className="dual-range-input" min={0} max={maxI} value={eIdx} onChange={(e) => setZoomEndIdx(Math.max(Number(e.target.value), sIdx))} style={{ position: "absolute", width: "100%", pointerEvents: "none" }} />
                     <style>{`
-                      .dual-range-input::-webkit-slider-thumb { pointer-events: auto; cursor: pointer; }
-                      .dual-range-input::-moz-range-thumb { pointer-events: auto; cursor: pointer; }
+                      .dual-range-input { -webkit-appearance: none; appearance: none; background: transparent; margin: 0; }
+                      .dual-range-input::-webkit-slider-runnable-track { background: transparent; height: 5px; }
+                      .dual-range-input::-moz-range-track { background: transparent; height: 5px; }
+                      .dual-range-input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; pointer-events: auto; cursor: pointer; width: 16px; height: 16px; border-radius: 50%; background: #1e3a8a; border: 2px solid #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.3); margin-top: -5.5px; }
+                      .dual-range-input::-moz-range-thumb { pointer-events: auto; cursor: pointer; width: 16px; height: 16px; border-radius: 50%; background: #1e3a8a; border: 2px solid #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
                     `}</style>
                   </div>
                 </div>
