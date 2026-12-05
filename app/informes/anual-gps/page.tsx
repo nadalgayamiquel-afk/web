@@ -970,9 +970,10 @@ function InformeMesocicloContent() {
 
       const dayData = visibleDates.map((fecha) => {
         const ddmm = `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
-        const dayMc: CustomMicrocycleDef = { id: fecha, nombre: ddmm, start: fecha, end: fecha, days: [] };
-        const matchedDay = mcs.flatMap((m: any) => m.days || []).find((d: any) => d?.fecha === fecha);
+        const dayMc: CustomMicrocycleDef = { id: fecha, nombre: ddmm, start: fecha, end: fecha };
+        const matchedDay = (mcs as any[]).flatMap((m: any) => m.days || []).find((d: any) => d?.fecha === fecha);
         let rivalName = String(matchedDay?.rival || "").trim();
+        let rivalEscudo: string | null = null;
         if (!rivalName && typeof window !== "undefined") {
           try {
             const rawR = localStorage.getItem("rival_evento_map_v1");
@@ -982,7 +983,18 @@ function InformeMesocicloContent() {
             }
           } catch {}
         }
-        const rivalEscudo = rivalName ? findRivalEscudoUrl(rivalName, rivalesList) : null;
+        if (rivalName && typeof window !== "undefined") {
+          try {
+            const rawEsc = localStorage.getItem("rivales_escudos_v1") || localStorage.getItem("rivales_config_v1");
+            if (rawEsc) {
+              const arr = JSON.parse(rawEsc);
+              if (Array.isArray(arr)) {
+                const found = arr.find((r: any) => r?.nombre && r.nombre.toUpperCase() === rivalName.toUpperCase());
+                if (found?.escudoUrl || found?.escudo_url) rivalEscudo = found.escudoUrl || found.escudo_url;
+              }
+            }
+          } catch {}
+        }
         const y1 = isPlayer
           ? getPlayerValInMicrocycle(jugador!.id, dayMc, chart1LeftMetric)
           : getTeamAvgInMicrocycle(dayMc, chart1LeftMetric);
@@ -1043,6 +1055,8 @@ function InformeMesocicloContent() {
         Y2: valY2,
         Y1_team: teamY1,
         Y2_team: teamY2,
+        rivalName: "",
+        rivalEscudo: null as string | null,
         microcycle: mc,
       };
     });
@@ -1097,6 +1111,8 @@ function InformeMesocicloContent() {
         Y2: valY2,
         Y1_team: teamY1,
         Y2_team: teamY2,
+        rivalName: "",
+        rivalEscudo: null as string | null,
         microcycle: mc,
       };
     });
