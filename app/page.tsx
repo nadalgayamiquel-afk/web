@@ -206,7 +206,8 @@ const reports = [
   { name: "Report Sesión", href: "/informes/gps-diario" },
   { name: "Report Microciclo", href: "/informes/microciclo" },
   { name: "Report Mesociclo", href: "/informes/mesociclo" },
-  { name: "Report Anual", href: "/informes/anual" },
+  { name: "Report Anual", href: "/informes/anual-gps" },
+  { name: "Informe Descriptivo", href: "/informes/anual" },
   { name: "Report Partidos", href: "/informes/partidos" },
   { name: "Multas", href: "/informes/multas" },
 ];

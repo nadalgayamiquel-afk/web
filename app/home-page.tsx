@@ -17,7 +17,8 @@ const informes: Enlace[] = [
   { nombre: 'Report Sesión', ruta: '/informes/gps-diario' },
   { nombre: 'Report Microciclo', ruta: '/informes/microciclo' },
   { nombre: 'Report Mesociclo', ruta: '/informes/mesociclo' },
-  { nombre: 'Report Anual', ruta: '/informes/anual' },
+  { nombre: 'Report Anual', ruta: '/informes/anual-gps' },
+  { nombre: 'Informe Descriptivo', ruta: '/informes/anual' },
   { nombre: 'Report Partidos', ruta: '/informes/partidos' },
   { nombre: 'Multas', ruta: '/informes/multas' },
 ];
