@@ -946,8 +946,33 @@ function InformeMesocicloContent() {
 
     if (records.length === 0) return 0;
 
-    const playerAggs = new Map<string, { sum: number; max: number }>();
+    // En días de partido (MD), promediar solo jugadores que completaron todo el partido (>= 85 min) si existen
+    const byDate = new Map<string, any[]>();
     records.forEach((r) => {
+      if (!byDate.has(r.fecha)) byDate.set(r.fecha, []);
+      byDate.get(r.fecha)!.push(r);
+    });
+    const filteredRecords: any[] = [];
+    byDate.forEach((dayRecs, fecha) => {
+      const ses = sesionesByFecha[fecha];
+      const isMatchDay = Boolean(ses && (String(ses.md || "").toUpperCase() === "MD" || String(ses.rival || "").trim()));
+      if (isMatchDay) {
+        const fullMatchRecs = dayRecs.filter((r) => {
+          const mins =
+            getMetricValue(r.metricas, "duracion") ||
+            getMetricValue(r.metricas, "minutos") ||
+            getMetricValue(r.metricas, "total_time") ||
+            Number((r as any).duracion || (r as any).minutos || 0);
+          return mins >= 85;
+        });
+        filteredRecords.push(...(fullMatchRecs.length > 0 ? fullMatchRecs : dayRecs));
+      } else {
+        filteredRecords.push(...dayRecs);
+      }
+    });
+
+    const playerAggs = new Map<string, { sum: number; max: number }>();
+    filteredRecords.forEach((r) => {
       const pId = r.jugador_id;
       if (!pId) return;
       const val = getMetricValue(r.metricas, metricKey);
