@@ -969,21 +969,16 @@ function InformeMesocicloContent() {
       const visibleDates = fullDates.slice(sIdx, eIdx + 1);
 
       const dayData = visibleDates.map((fecha) => {
-        const recs = (teamGpsRecords || []).filter((r: any) => r.fecha === fecha);
-        const calcVal = (metric: string, onlyPlayer: boolean) => {
-          const filtered = onlyPlayer && jugador ? recs.filter((r: any) => r.jugador_id === jugador.id) : recs;
-          if (filtered.length === 0) return 0;
-          const vals = filtered.map((r: any) => Number(r[metric] ?? 0)).filter((v: number) => !isNaN(v));
-          if (vals.length === 0) return 0;
-          const sum = vals.reduce((a: number, b: number) => a + b, 0);
-          return Math.round((sum / vals.length) * 10) / 10;
-        };
-
-        const y1 = calcVal(chart1LeftMetric, isPlayer);
-        const y2 = calcVal(chart1RightMetric, isPlayer);
-        const teamY1 = calcVal(chart1LeftMetric, false);
-        const teamY2 = calcVal(chart1RightMetric, false);
         const ddmm = `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
+        const dayMc: CustomMicrocycleDef = { id: fecha, nombre: ddmm, start: fecha, end: fecha, days: [] };
+        const y1 = isPlayer
+          ? getPlayerValInMicrocycle(jugador!.id, dayMc, chart1LeftMetric)
+          : getTeamAvgInMicrocycle(dayMc, chart1LeftMetric);
+        const y2 = isPlayer
+          ? getPlayerValInMicrocycle(jugador!.id, dayMc, chart1RightMetric)
+          : getTeamAvgInMicrocycle(dayMc, chart1RightMetric);
+        const teamY1 = getTeamAvgInMicrocycle(dayMc, chart1LeftMetric);
+        const teamY2 = getTeamAvgInMicrocycle(dayMc, chart1RightMetric);
 
         return {
           id: fecha,
@@ -996,7 +991,7 @@ function InformeMesocicloContent() {
           Y2: y2,
           Y1_team: teamY1,
           Y2_team: teamY2,
-          microcycle: null as any,
+          microcycle: dayMc,
         };
       });
 
@@ -2158,7 +2153,7 @@ function InformeMesocicloContent() {
                       stroke="#0f172a"
                       interval={0}
                       tick={{ fontSize: 9.5, fontWeight: 700, fill: "#0f172a" }}
-                      angle={-25}
+                      angle={-90}
                       textAnchor="end"
                     />
                     <YAxis yAxisId="left" orientation="left" stroke="#0284c7" tick={{ fontSize: 8.5, fontWeight: 600, fill: "#0284c7" }} />
@@ -2287,7 +2282,7 @@ function InformeMesocicloContent() {
                       stroke="#0f172a"
                       interval={0}
                       tick={{ fontSize: 9.5, fontWeight: 700, fill: "#0f172a" }}
-                      angle={-25}
+                      angle={-90}
                       textAnchor="end"
                     />
                     <YAxis yAxisId="left" orientation="left" stroke="#0284c7" tick={{ fontSize: 8.5, fontWeight: 600, fill: "#0284c7" }} />
@@ -2546,7 +2541,7 @@ function InformeMesocicloContent() {
                       stroke="#0f172a"
                       interval={0}
                       tick={{ fontSize: 9.5, fontWeight: 700, fill: "#0f172a" }}
-                      angle={-25}
+                      angle={-90}
                       textAnchor="end"
                     />
                     <YAxis yAxisId="left" orientation="left" stroke="#0284c7" tick={{ fontSize: 8.5, fontWeight: 600, fill: "#0284c7" }} />
@@ -2675,7 +2670,7 @@ function InformeMesocicloContent() {
                       stroke="#0f172a"
                       interval={0}
                       tick={{ fontSize: 9.5, fontWeight: 700, fill: "#0f172a" }}
-                      angle={-25}
+                      angle={-90}
                       textAnchor="end"
                     />
                     <YAxis yAxisId="left" orientation="left" stroke="#0284c7" tick={{ fontSize: 8.5, fontWeight: 600, fill: "#0284c7" }} />
