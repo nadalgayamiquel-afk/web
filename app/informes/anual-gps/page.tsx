@@ -1001,6 +1001,9 @@ function InformeMesocicloContent() {
           const found = rivalesEscudos.find((r) => r?.nombre && (r.nombre.toUpperCase() === rUp || rUp.includes(r.nombre.toUpperCase()) || r.nombre.toUpperCase().includes(rUp)));
           if (found) rivalEscudo = found.escudo_url || found.escudoUrl || null;
         }
+        if (!rivalEscudo && rivalName.toUpperCase().includes("RAYO VALLECANO")) {
+          rivalEscudo = "https://tmssl.akamaized.net//images/wappen/head/367.png";
+        }
         const y1 = isPlayer
           ? getPlayerValInMicrocycle(jugador!.id, dayMc, chart1LeftMetric)
           : getTeamAvgInMicrocycle(dayMc, chart1LeftMetric);
@@ -1123,6 +1126,9 @@ function InformeMesocicloContent() {
           const rUp = rivalName.toUpperCase();
           const found = rivalesEscudos.find((r) => r?.nombre && (r.nombre.toUpperCase() === rUp || rUp.includes(r.nombre.toUpperCase()) || r.nombre.toUpperCase().includes(rUp)));
           if (found) rivalEscudo = found.escudo_url || found.escudoUrl || null;
+        }
+        if (!rivalEscudo && rivalName.toUpperCase().includes("RAYO VALLECANO")) {
+          rivalEscudo = "https://tmssl.akamaized.net//images/wappen/head/367.png";
         }
         const y1 = isPlayer
           ? getPlayerValInMicrocycle(jugador!.id, dayMc, chart2LeftMetric)
