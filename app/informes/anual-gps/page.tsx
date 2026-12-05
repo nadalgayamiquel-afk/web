@@ -1008,6 +1008,9 @@ function InformeMesocicloContent() {
         if (!rivalEscudo && (rivalName.toUpperCase().includes("AGUILAS") || rivalName.toUpperCase().includes("ÁGUILAS"))) {
           rivalEscudo = "https://tmssl.akamaized.net//images/wappen/head/11583.png";
         }
+        if (!rivalEscudo && (rivalName.toUpperCase().includes("ATLETICO MADRILEÑO") || rivalName.toUpperCase().includes("ATLÉTICO MADRILEÑO") || rivalName.toUpperCase().includes("ATLETICO B"))) {
+          rivalEscudo = "https://tmssl.akamaized.net//images/wappen/head/1305.png";
+        }
         const y1 = isPlayer
           ? getPlayerValInMicrocycle(jugador!.id, dayMc, chart1LeftMetric)
           : getTeamAvgInMicrocycle(dayMc, chart1LeftMetric);
@@ -1137,6 +1140,9 @@ function InformeMesocicloContent() {
         }
         if (!rivalEscudo && (rivalName.toUpperCase().includes("AGUILAS") || rivalName.toUpperCase().includes("ÁGUILAS"))) {
           rivalEscudo = "https://tmssl.akamaized.net//images/wappen/head/11583.png";
+        }
+        if (!rivalEscudo && (rivalName.toUpperCase().includes("ATLETICO MADRILEÑO") || rivalName.toUpperCase().includes("ATLÉTICO MADRILEÑO") || rivalName.toUpperCase().includes("ATLETICO B"))) {
+          rivalEscudo = "https://tmssl.akamaized.net//images/wappen/head/1305.png";
         }
         const y1 = isPlayer
           ? getPlayerValInMicrocycle(jugador!.id, dayMc, chart2LeftMetric)
