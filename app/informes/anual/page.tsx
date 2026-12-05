@@ -651,6 +651,9 @@ function InformeMesocicloContent() {
     }
     return "barras";
   });
+  const [anualGroupMode, setAnualGroupMode] = useState<"microciclos" | "dias">("microciclos");
+  const [zoomStartIdx, setZoomStartIdx] = useState<number>(0);
+  const [zoomEndIdx, setZoomEndIdx] = useState<number>(0);
   const [chart2Type, setChart2Type] = useState<"barras" | "lineas">(() => {
     if (typeof window !== "undefined") {
       const s = localStorage.getItem("mesocycle_chart2_type");
@@ -1398,7 +1401,7 @@ function InformeMesocicloContent() {
             </div>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
             <label style={{ fontSize: "12px", fontWeight: 700, color: "#1e3a8a" }}>
               Mesociclo (Microciclos):
             </label>
@@ -1407,8 +1410,143 @@ function InformeMesocicloContent() {
               selectedIds={selectedMicroIds}
               onChange={handleUpdateSelectedMicroIds}
             />
+
+            <div style={{ display: "flex", alignItems: "center", gap: "4px", marginLeft: "8px", background: "#f1f5f9", padding: "3px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setAnualGroupMode("microciclos");
+                  setZoomStartIdx(0);
+                  setZoomEndIdx(0);
+                }}
+                style={{
+                  padding: "4px 10px",
+                  borderRadius: "6px",
+                  border: "none",
+                  background: anualGroupMode === "microciclos" ? "#1e3a8a" : "transparent",
+                  color: anualGroupMode === "microciclos" ? "#ffffff" : "#475569",
+                  fontSize: "11px",
+                  fontWeight: 800,
+                  cursor: "pointer",
+                }}
+              >
+                Por Microciclos
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAnualGroupMode("dias");
+                  setZoomStartIdx(0);
+                  setZoomEndIdx(0);
+                }}
+                style={{
+                  padding: "4px 10px",
+                  borderRadius: "6px",
+                  border: "none",
+                  background: anualGroupMode === "dias" ? "#1e3a8a" : "transparent",
+                  color: anualGroupMode === "dias" ? "#ffffff" : "#475569",
+                  fontSize: "11px",
+                  fontWeight: 800,
+                  cursor: "pointer",
+                }}
+              >
+                Por Días (Llenos y Vacíos)
+              </button>
+            </div>
           </div>
         </div>
+
+        {/* ZOOM CON 2 PUNTOS MÓVILES PARA FILTRAR ENTRE FECHAS (MODO DÍAS) */}
+        {anualGroupMode === "dias" && (() => {
+          const allDates = Array.from(new Set((allMicrocycles || []).flatMap((m: any) => (m.days || []).map((d: any) => d.fecha)).filter(Boolean))).sort();
+          if (allDates.length < 2) return null;
+          const startD = new Date(allDates[0] + "T12:00:00");
+          const endD = new Date(allDates[allDates.length - 1] + "T12:00:00");
+          const fullDays: string[] = [];
+          for (let dt = new Date(startD); dt <= endD; dt.setDate(dt.getDate() + 1)) {
+            fullDays.push(dt.toISOString().slice(0, 10));
+          }
+          const maxI = Math.max(0, fullDays.length - 1);
+          const sIdx = Math.min(zoomStartIdx, maxI);
+          const eIdx = Math.max(sIdx, Math.min(zoomEndIdx === 0 && maxI > 0 ? maxI : zoomEndIdx, maxI));
+          const visibleDates = fullDays.slice(sIdx, eIdx + 1);
+          const dayMap = new Map<string, any>();
+          (allMicrocycles || []).forEach((m: any) => {
+            (m.days || []).forEach((d: any) => {
+              if (d?.fecha) dayMap.set(d.fecha, d);
+            });
+          });
+          const vals = visibleDates.map((f) => {
+            const d = dayMap.get(f);
+            const v = Number(d?.carga || d?.volumen || 0);
+            return { fecha: f, val: v, empty: !d || v === 0 };
+          });
+          const maxV = Math.max(1, ...vals.map((x) => x.val));
+          const svgW = Math.max(700, vals.length * 22);
+          const svgH = 210;
+          const padL = 38;
+          const padR = 16;
+          const padT = 18;
+          const padB = 34;
+          const pW = svgW - padL - padR;
+          const pH = svgH - padT - padB;
+          const pts = vals.map((x, i) => `${padL + (vals.length <= 1 ? pW / 2 : (i / (vals.length - 1)) * pW)},${padT + pH - (x.val / maxV) * pH}`).join(" ");
+
+          return (
+            <div style={{ marginTop: "10px", background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "10px", padding: "10px 14px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "11px", fontWeight: 800, color: "#1e3a8a", marginBottom: "6px" }}>
+                <span>🔍 Zoom de fechas (2 puntos móviles): {fullDays[sIdx]} → {fullDays[eIdx]} ({visibleDates.length} días)</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setZoomStartIdx(0);
+                    setZoomEndIdx(maxI);
+                  }}
+                  style={{ border: "none", background: "transparent", color: "#0284c7", fontWeight: 800, cursor: "pointer", fontSize: "11px" }}
+                >
+                  Restablecer
+                </button>
+              </div>
+              <div style={{ position: "relative", height: "26px", display: "flex", alignItems: "center", marginBottom: "8px" }}>
+                <div style={{ position: "absolute", left: 0, right: 0, height: "6px", background: "#e2e8f0", borderRadius: "999px" }} />
+                <div style={{ position: "absolute", left: `${(sIdx / maxI) * 100}%`, width: `${((eIdx - sIdx) / maxI) * 100}%`, height: "6px", background: "#0284c7", borderRadius: "999px" }} />
+                <input type="range" min={0} max={maxI} value={sIdx} onChange={(e) => setZoomStartIdx(Math.min(Number(e.target.value), eIdx))} style={{ position: "absolute", width: "100%", accentColor: "#1e3a8a" }} />
+                <input type="range" min={0} max={maxI} value={eIdx} onChange={(e) => setZoomEndIdx(Math.max(Number(e.target.value), sIdx))} style={{ position: "absolute", width: "100%", accentColor: "#e11d48" }} />
+              </div>
+              <div style={{ overflowX: "auto", background: "#ffffff", borderRadius: "8px", border: "1px solid #e2e8f0", padding: "8px" }}>
+                <svg width={svgW} height={svgH} style={{ display: "block" }}>
+                  {chart1Type === "barras" && vals.map((x, i) => {
+                    const cx = padL + (vals.length <= 1 ? pW / 2 : (i / (vals.length - 1)) * pW);
+                    const h = (x.val / maxV) * pH;
+                    return (
+                      <rect key={x.fecha} x={cx - 6} y={padT + pH - h} width={12} height={Math.max(2, h)} rx={2} fill={x.empty ? "#e2e8f0" : "#0284c7"}>
+                        <title>{`${x.fecha}: ${x.val}`}</title>
+                      </rect>
+                    );
+                  })}
+                  {chart1Type === "lineas" && (
+                    <>
+                      <polyline fill="none" stroke="#0284c7" strokeWidth="2" points={pts} />
+                      {vals.map((x, i) => {
+                        const cx = padL + (vals.length <= 1 ? pW / 2 : (i / (vals.length - 1)) * pW);
+                        const cy = padT + pH - (x.val / maxV) * pH;
+                        return <circle key={x.fecha} cx={cx} cy={cy} r={3} fill={x.empty ? "#cbd5e1" : "#0284c7"}><title>{`${x.fecha}: ${x.val}`}</title></circle>;
+                      })}
+                    </>
+                  )}
+                  {vals.map((x, i) => {
+                    const cx = padL + (vals.length <= 1 ? pW / 2 : (i / (vals.length - 1)) * pW);
+                    return (
+                      <text key={`d_${x.fecha}`} x={cx} y={svgH - 10} textAnchor="middle" fontSize="7.5" fontWeight="700" fill={x.empty ? "#94a3b8" : "#0f172a"}>
+                        {x.fecha.slice(8, 10)}/{x.fecha.slice(5, 7)}
+                      </text>
+                    );
+                  })}
+                </svg>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* VISTA COMPARATIVA */}
