@@ -16,6 +16,7 @@ export function ReportNav() {
     { href: "/informes/microciclo", label: "Microciclo" },
     { href: "/informes/mesociclo", label: "Mesociclo" },
     { href: "/informes/anual", label: "Anual" },
+    { href: "/informes/anual-gps", label: "Anual GPS" },
   ];
 
   const handleSyncGps = async () => {
