@@ -972,7 +972,9 @@ function InformeMesocicloContent() {
         const ddmm = `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
         const dayMc: CustomMicrocycleDef = { id: fecha, nombre: ddmm, start: fecha, end: fecha };
         const matchedDay = (mcs as any[]).flatMap((m: any) => m.days || []).find((d: any) => d?.fecha === fecha);
-        let rivalName = String(matchedDay?.rival || "").trim();
+        const recForDay = (teamGpsRecords || []).find((r: any) => r.fecha === fecha && (r.md || r.rival));
+        const mdVal = String(matchedDay?.md || recForDay?.md || "").trim();
+        let rivalName = String(matchedDay?.rival || recForDay?.rival || "").trim();
         let rivalEscudo: string | null = null;
         if (!rivalName && typeof window !== "undefined") {
           try {
@@ -1006,8 +1008,10 @@ function InformeMesocicloContent() {
 
         return {
           id: fecha,
-          name: ddmm,
+          name: mdVal ? `${ddmm} ${mdVal}` : ddmm,
           dateLabel: ddmm,
+          md: mdVal,
+          isMD: mdVal.toUpperCase() === "MD" || Boolean(rivalName),
           abbr: "",
           tipo: "",
           fullName: fecha,
@@ -1055,6 +1059,8 @@ function InformeMesocicloContent() {
         Y2: valY2,
         Y1_team: teamY1,
         Y2_team: teamY2,
+        md: "",
+        isMD: false,
         rivalName: "",
         rivalEscudo: null as string | null,
         microcycle: mc,
@@ -1111,6 +1117,8 @@ function InformeMesocicloContent() {
         Y2: valY2,
         Y1_team: teamY1,
         Y2_team: teamY2,
+        md: "",
+        isMD: false,
         rivalName: "",
         rivalEscudo: null as string | null,
         microcycle: mc,
