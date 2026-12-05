@@ -957,6 +957,7 @@ function InformeMesocicloContent() {
       const ses = sesionesByFecha[fecha];
       const isMatchDay = Boolean(ses && (String(ses.md || "").toUpperCase() === "MD" || String(ses.rival || "").trim()));
       if (isMatchDay) {
+        if (dayRecs.length <= 1) return;
         const fullMatchRecs = dayRecs.filter((r) => {
           const mins =
             getMetricValue(r.metricas, "duracion") ||
