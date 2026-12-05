@@ -1978,6 +1978,41 @@ function InformeMesocicloContent() {
                     </button>
                   </div>
 
+                  <div style={{ display: "flex", alignItems: "center", gap: "3px", background: "#f1f5f9", padding: "2px", borderRadius: "6px", border: "1px solid #cbd5e1" }}>
+                    <button
+                      type="button"
+                      onClick={() => { setAnualGroupMode("microciclos"); setZoomStartIdx(0); setZoomEndIdx(0); }}
+                      style={{
+                        fontSize: "10.5px",
+                        fontWeight: anualGroupMode === "microciclos" ? 800 : 600,
+                        padding: "2px 8px",
+                        borderRadius: "4px",
+                        border: "none",
+                        background: anualGroupMode === "microciclos" ? "#1e3a8a" : "transparent",
+                        color: anualGroupMode === "microciclos" ? "#ffffff" : "#64748b",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Microciclos
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setAnualGroupMode("dias"); setZoomStartIdx(0); setZoomEndIdx(0); }}
+                      style={{
+                        fontSize: "10.5px",
+                        fontWeight: anualGroupMode === "dias" ? 800 : 600,
+                        padding: "2px 8px",
+                        borderRadius: "4px",
+                        border: "none",
+                        background: anualGroupMode === "dias" ? "#1e3a8a" : "transparent",
+                        color: anualGroupMode === "dias" ? "#ffffff" : "#64748b",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Días (Llenos y Vacíos)
+                    </button>
+                  </div>
+
                   <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
                     <span style={{ fontSize: "11px", fontWeight: 700, color: "#475569" }}>Ordenar:</span>
                     <select
