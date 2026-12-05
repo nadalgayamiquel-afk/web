@@ -644,10 +644,10 @@ function InformeMesocicloContent() {
   // Modos de visualización
   const [chart1SortMode, setChart1SortMode] = useState<"cronologico" | "valor">("cronologico");
   const [chart2SortMode, setChart2SortMode] = useState<"cronologico" | "valor">("cronologico");
-  const [chart1Type, setChart1Type] = useState<"barras" | "lineas">(() => {
+  const [chart1Type, setChart1Type] = useState<"barras" | "lineas" | "mixto">(() => {
     if (typeof window !== "undefined") {
       const s = localStorage.getItem("mesocycle_chart1_type");
-      if (s === "barras" || s === "lineas") return s;
+      if (s === "barras" || s === "lineas" || s === "mixto") return s;
     }
     return "barras";
   });
@@ -2419,8 +2419,12 @@ function InformeMesocicloContent() {
                   <div style={{ position: "relative", height: "22px", display: "flex", alignItems: "center" }}>
                     <div style={{ position: "absolute", left: 0, right: 0, height: "5px", background: "#e2e8f0", borderRadius: "999px" }} />
                     <div style={{ position: "absolute", left: `${(sIdx / maxI) * 100}%`, width: `${((eIdx - sIdx) / maxI) * 100}%`, height: "5px", background: "#0284c7", borderRadius: "999px" }} />
-                    <input type="range" min={0} max={maxI} value={sIdx} onChange={(e) => setZoomStartIdx(Math.min(Number(e.target.value), eIdx))} style={{ position: "absolute", width: "100%", accentColor: "#1e3a8a" }} />
-                    <input type="range" min={0} max={maxI} value={eIdx} onChange={(e) => setZoomEndIdx(Math.max(Number(e.target.value), sIdx))} style={{ position: "absolute", width: "100%", accentColor: "#e11d48" }} />
+                    <input type="range" className="dual-range-input" min={0} max={maxI} value={sIdx} onChange={(e) => setZoomStartIdx(Math.min(Number(e.target.value), eIdx))} style={{ position: "absolute", width: "100%", accentColor: "#1e3a8a", pointerEvents: "none" }} />
+                    <input type="range" className="dual-range-input" min={0} max={maxI} value={eIdx} onChange={(e) => setZoomEndIdx(Math.max(Number(e.target.value), sIdx))} style={{ position: "absolute", width: "100%", accentColor: "#e11d48", pointerEvents: "none" }} />
+                    <style>{`
+                      .dual-range-input::-webkit-slider-thumb { pointer-events: auto; cursor: pointer; }
+                      .dual-range-input::-moz-range-thumb { pointer-events: auto; cursor: pointer; }
+                    `}</style>
                   </div>
                 </div>
               );
@@ -2870,8 +2874,12 @@ function InformeMesocicloContent() {
                   <div style={{ position: "relative", height: "22px", display: "flex", alignItems: "center" }}>
                     <div style={{ position: "absolute", left: 0, right: 0, height: "5px", background: "#e2e8f0", borderRadius: "999px" }} />
                     <div style={{ position: "absolute", left: `${(sIdx / maxI) * 100}%`, width: `${((eIdx - sIdx) / maxI) * 100}%`, height: "5px", background: "#0284c7", borderRadius: "999px" }} />
-                    <input type="range" min={0} max={maxI} value={sIdx} onChange={(e) => setZoomStartIdx(Math.min(Number(e.target.value), eIdx))} style={{ position: "absolute", width: "100%", accentColor: "#1e3a8a" }} />
-                    <input type="range" min={0} max={maxI} value={eIdx} onChange={(e) => setZoomEndIdx(Math.max(Number(e.target.value), sIdx))} style={{ position: "absolute", width: "100%", accentColor: "#e11d48" }} />
+                    <input type="range" className="dual-range-input" min={0} max={maxI} value={sIdx} onChange={(e) => setZoomStartIdx(Math.min(Number(e.target.value), eIdx))} style={{ position: "absolute", width: "100%", accentColor: "#1e3a8a", pointerEvents: "none" }} />
+                    <input type="range" className="dual-range-input" min={0} max={maxI} value={eIdx} onChange={(e) => setZoomEndIdx(Math.max(Number(e.target.value), sIdx))} style={{ position: "absolute", width: "100%", accentColor: "#e11d48", pointerEvents: "none" }} />
+                    <style>{`
+                      .dual-range-input::-webkit-slider-thumb { pointer-events: auto; cursor: pointer; }
+                      .dual-range-input::-moz-range-thumb { pointer-events: auto; cursor: pointer; }
+                    `}</style>
                   </div>
                 </div>
               );
