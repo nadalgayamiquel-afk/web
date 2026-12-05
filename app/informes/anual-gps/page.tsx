@@ -1090,9 +1090,74 @@ function InformeMesocicloContent() {
     gpsFilter,
   ]);
 
-  // Datos para Gráfico 2 (Barras o Líneas con abreviaturas M, L, C, DP)
+  // Datos para Gráfico 2 (Barras o Líneas: por Microciclos o por Días Llenos y Vacíos con zoom)
   const chart2Data = useMemo(() => {
     const isPlayer = subView === "jugador" && Boolean(jugador);
+
+    if (anualGroupMode === "dias") {
+      const mcs = activeMicrocycles.length > 0 ? activeMicrocycles : allMicrocycles;
+      const starts = mcs.map((m) => m.start).filter(Boolean).sort();
+      const ends = mcs.map((m) => m.end).filter(Boolean).sort();
+      if (starts.length === 0 || ends.length === 0) return [];
+
+      const startD = new Date(starts[0] + "T12:00:00");
+      const endD = new Date(ends[ends.length - 1] + "T12:00:00");
+      const fullDates: string[] = [];
+      for (let dt = new Date(startD); dt <= endD; dt.setDate(dt.getDate() + 1)) {
+        fullDates.push(dt.toISOString().slice(0, 10));
+      }
+
+      const maxI = Math.max(0, fullDates.length - 1);
+      const sIdx = Math.min(zoomStartIdx, maxI);
+      const eIdx = Math.max(sIdx, Math.min(zoomEndIdx === 0 && maxI > 0 ? maxI : zoomEndIdx, maxI));
+      const visibleDates = fullDates.slice(sIdx, eIdx + 1);
+
+      const dayData = visibleDates.map((fecha) => {
+        const ddmm = `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
+        const dayMc: CustomMicrocycleDef = { id: fecha, nombre: ddmm, start: fecha, end: fecha };
+        const sesInfo = sesionesByFecha[fecha];
+        const mdVal = String(sesInfo?.md || "").trim();
+        const rivalName = String(sesInfo?.rival || "").trim();
+        let rivalEscudo: string | null = null;
+        if (rivalName && rivalesEscudos.length > 0) {
+          const rUp = rivalName.toUpperCase();
+          const found = rivalesEscudos.find((r) => r?.nombre && (r.nombre.toUpperCase() === rUp || rUp.includes(r.nombre.toUpperCase()) || r.nombre.toUpperCase().includes(rUp)));
+          if (found) rivalEscudo = found.escudo_url || found.escudoUrl || null;
+        }
+        const y1 = isPlayer
+          ? getPlayerValInMicrocycle(jugador!.id, dayMc, chart2LeftMetric)
+          : getTeamAvgInMicrocycle(dayMc, chart2LeftMetric);
+        const y2 = isPlayer
+          ? getPlayerValInMicrocycle(jugador!.id, dayMc, chart2RightMetric)
+          : getTeamAvgInMicrocycle(dayMc, chart2RightMetric);
+        const teamY1 = getTeamAvgInMicrocycle(dayMc, chart2LeftMetric);
+        const teamY2 = getTeamAvgInMicrocycle(dayMc, chart2RightMetric);
+
+        return {
+          id: fecha,
+          name: mdVal ? `${ddmm} ${mdVal}` : ddmm,
+          dateLabel: ddmm,
+          md: mdVal,
+          isMD: mdVal.toUpperCase() === "MD" || Boolean(rivalName),
+          abbr: "",
+          tipo: "",
+          fullName: fecha,
+          Y1: y1,
+          Y2: y2,
+          Y1_team: teamY1,
+          Y2_team: teamY2,
+          rivalName,
+          rivalEscudo,
+          microcycle: dayMc,
+        };
+      });
+
+      if (chart2SortMode === "valor") {
+        return [...dayData].sort((a, b) => b.Y1 - a.Y1);
+      }
+      return dayData;
+    }
+
     const data = activeMicrocycles.map((mc) => {
       const s = formatDateDDMM(mc.start);
       const e = formatDateDDMM(mc.end);
