@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useRef, useMemo, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { getActiveJugadores, getGpsDatosReport, getOptimizadorSessionNumber } from "@/app/actions";
+import { getActiveJugadores, getGpsDatosReport, getOptimizadorSessionNumber, getSesionesDiaRange, getRivalesBBDD } from "@/app/actions";
 import { comparePlayersByTacticalPosition } from "@/app/lib/posiciones";
 import { ReportNav } from "@/app/informes/ReportNav";
 import { useReportClubInfo } from "@/app/lib/useReportClubInfo";
@@ -33,6 +33,7 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
+  ReferenceArea,
   Tooltip,
   ResponsiveContainer,
   LabelList,
@@ -654,6 +655,26 @@ function InformeMesocicloContent() {
   const [anualGroupMode, setAnualGroupMode] = useState<"microciclos" | "dias">("dias");
   const [zoomStartIdx, setZoomStartIdx] = useState<number>(0);
   const [zoomEndIdx, setZoomEndIdx] = useState<number>(0);
+  const [sesionesByFecha, setSesionesByFecha] = useState<Record<string, { md?: string; rival?: string }>>({});
+  const [rivalesEscudos, setRivalesEscudos] = useState<Array<{ nombre: string; escudo_url?: string; escudoUrl?: string }>>([]);
+
+  useEffect(() => {
+    getSesionesDiaRange()
+      .then((rows: any[]) => {
+        if (!Array.isArray(rows)) return;
+        const map: Record<string, { md?: string; rival?: string }> = {};
+        rows.forEach((r) => {
+          if (r?.fecha) map[r.fecha] = { md: r.md || "", rival: r.rival || "" };
+        });
+        setSesionesByFecha(map);
+      })
+      .catch(() => {});
+    getRivalesBBDD()
+      .then((rows: any[]) => {
+        if (Array.isArray(rows)) setRivalesEscudos(rows);
+      })
+      .catch(() => {});
+  }, []);
   const [chart2Type, setChart2Type] = useState<"barras" | "lineas">(() => {
     if (typeof window !== "undefined") {
       const s = localStorage.getItem("mesocycle_chart2_type");
@@ -971,31 +992,14 @@ function InformeMesocicloContent() {
       const dayData = visibleDates.map((fecha) => {
         const ddmm = `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
         const dayMc: CustomMicrocycleDef = { id: fecha, nombre: ddmm, start: fecha, end: fecha };
-        const matchedDay = (mcs as any[]).flatMap((m: any) => m.days || []).find((d: any) => d?.fecha === fecha);
-        const recForDay = (teamGpsRecords || []).find((r: any) => r.fecha === fecha && (r.md || r.rival));
-        const mdVal = String(matchedDay?.md || recForDay?.md || "").trim();
-        let rivalName = String(matchedDay?.rival || recForDay?.rival || "").trim();
+        const sesInfo = sesionesByFecha[fecha];
+        const mdVal = String(sesInfo?.md || "").trim();
+        const rivalName = String(sesInfo?.rival || "").trim();
         let rivalEscudo: string | null = null;
-        if (!rivalName && typeof window !== "undefined") {
-          try {
-            const rawR = localStorage.getItem("rival_evento_map_v1");
-            if (rawR) {
-              const rMap = JSON.parse(rawR);
-              if (rMap[fecha]?.rival) rivalName = String(rMap[fecha].rival).trim();
-            }
-          } catch {}
-        }
-        if (rivalName && typeof window !== "undefined") {
-          try {
-            const rawEsc = localStorage.getItem("rivales_escudos_v1") || localStorage.getItem("rivales_config_v1");
-            if (rawEsc) {
-              const arr = JSON.parse(rawEsc);
-              if (Array.isArray(arr)) {
-                const found = arr.find((r: any) => r?.nombre && r.nombre.toUpperCase() === rivalName.toUpperCase());
-                if (found?.escudoUrl || found?.escudo_url) rivalEscudo = found.escudoUrl || found.escudo_url;
-              }
-            }
-          } catch {}
+        if (rivalName && rivalesEscudos.length > 0) {
+          const rUp = rivalName.toUpperCase();
+          const found = rivalesEscudos.find((r) => r?.nombre && (r.nombre.toUpperCase() === rUp || rUp.includes(r.nombre.toUpperCase()) || r.nombre.toUpperCase().includes(rUp)));
+          if (found) rivalEscudo = found.escudo_url || found.escudoUrl || null;
         }
         const y1 = isPlayer
           ? getPlayerValInMicrocycle(jugador!.id, dayMc, chart1LeftMetric)
@@ -2199,6 +2203,12 @@ function InformeMesocicloContent() {
                 {chart1Type === "lineas" ? (
                   <ComposedChart data={chart1Data} margin={{ top: 18, right: 0, left: 0, bottom: 25 }}>
                     <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    {anualGroupMode === "dias" &&
+                      chart1Data
+                        .filter((d: any) => d.isMD)
+                        .map((d: any) => (
+                          <ReferenceArea key={`md_bg_${d.id}`} yAxisId="left" x1={d.name} x2={d.name} fill="#cbd5e1" fillOpacity={0.5} />
+                        ))}
                     <XAxis
                       dataKey="name"
                       stroke="#0f172a"
@@ -2328,6 +2338,12 @@ function InformeMesocicloContent() {
                 ) : (
                   <ComposedChart data={chart1Data} margin={{ top: 18, right: 0, left: 0, bottom: 25 }} barCategoryGap="2%">
                     <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    {anualGroupMode === "dias" &&
+                      chart1Data
+                        .filter((d: any) => d.isMD)
+                        .map((d: any) => (
+                          <ReferenceArea key={`md_bg_${d.id}`} yAxisId="left" x1={d.name} x2={d.name} fill="#cbd5e1" fillOpacity={0.5} />
+                        ))}
                     <XAxis
                       dataKey="name"
                       stroke="#0f172a"
@@ -2657,6 +2673,12 @@ function InformeMesocicloContent() {
                 {chart2Type === "lineas" ? (
                   <ComposedChart data={chart2Data} margin={{ top: 18, right: 0, left: 0, bottom: 25 }}>
                     <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    {anualGroupMode === "dias" &&
+                      chart1Data
+                        .filter((d: any) => d.isMD)
+                        .map((d: any) => (
+                          <ReferenceArea key={`md_bg_${d.id}`} yAxisId="left" x1={d.name} x2={d.name} fill="#cbd5e1" fillOpacity={0.5} />
+                        ))}
                     <XAxis
                       dataKey="name"
                       stroke="#0f172a"
@@ -2786,6 +2808,12 @@ function InformeMesocicloContent() {
                 ) : (
                   <ComposedChart data={chart2Data} margin={{ top: 18, right: 0, left: 0, bottom: 25 }} barCategoryGap="2%">
                     <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    {anualGroupMode === "dias" &&
+                      chart1Data
+                        .filter((d: any) => d.isMD)
+                        .map((d: any) => (
+                          <ReferenceArea key={`md_bg_${d.id}`} yAxisId="left" x1={d.name} x2={d.name} fill="#cbd5e1" fillOpacity={0.5} />
+                        ))}
                     <XAxis
                       dataKey="name"
                       stroke="#0f172a"
