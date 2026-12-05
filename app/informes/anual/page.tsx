@@ -971,6 +971,9 @@ function InformeMesocicloContent() {
       const dayData = visibleDates.map((fecha) => {
         const ddmm = `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
         const dayMc: CustomMicrocycleDef = { id: fecha, nombre: ddmm, start: fecha, end: fecha, days: [] };
+        const matchedDay = mcs.flatMap((m: any) => m.days || []).find((d: any) => d?.fecha === fecha);
+        const rivalName = String(matchedDay?.rival || "").trim();
+        const rivalEscudo = rivalName ? findRivalEscudoUrl(rivalName, rivalesList) : null;
         const y1 = isPlayer
           ? getPlayerValInMicrocycle(jugador!.id, dayMc, chart1LeftMetric)
           : getTeamAvgInMicrocycle(dayMc, chart1LeftMetric);
@@ -991,6 +994,8 @@ function InformeMesocicloContent() {
           Y2: y2,
           Y1_team: teamY1,
           Y2_team: teamY2,
+          rivalName,
+          rivalEscudo,
           microcycle: dayMc,
         };
       });
@@ -2142,43 +2147,18 @@ function InformeMesocicloContent() {
               </div>
             </div>
 
-            {/* ZOOM CON 2 SLIDERS DENTRO DE GRÁFICO 1 (MODO DÍAS) */}
-            {anualGroupMode === "dias" && (() => {
-              const mcs = activeMicrocycles.length > 0 ? activeMicrocycles : allMicrocycles;
-              const starts = mcs.map((m) => m.start).filter(Boolean).sort();
-              const ends = mcs.map((m) => m.end).filter(Boolean).sort();
-              if (starts.length === 0 || ends.length === 0) return null;
-              const startD = new Date(starts[0] + "T12:00:00");
-              const endD = new Date(ends[ends.length - 1] + "T12:00:00");
-              const fullDates: string[] = [];
-              for (let dt = new Date(startD); dt <= endD; dt.setDate(dt.getDate() + 1)) {
-                fullDates.push(dt.toISOString().slice(0, 10));
-              }
-              const maxI = Math.max(0, fullDates.length - 1);
-              if (maxI < 1) return null;
-              const sIdx = Math.min(zoomStartIdx, maxI);
-              const eIdx = Math.max(sIdx, Math.min(zoomEndIdx === 0 && maxI > 0 ? maxI : zoomEndIdx, maxI));
-              return (
-                <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "8px 12px", marginBottom: "8px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "11px", fontWeight: 800, color: "#1e3a8a", marginBottom: "4px" }}>
-                    <span>🔍 Zoom fechas: {fullDates[sIdx]} → {fullDates[eIdx]} ({eIdx - sIdx + 1} días)</span>
-                    <button
-                      type="button"
-                      onClick={() => { setZoomStartIdx(0); setZoomEndIdx(maxI); }}
-                      style={{ border: "none", background: "transparent", color: "#0284c7", fontWeight: 800, cursor: "pointer", fontSize: "11px" }}
-                    >
-                      Restablecer
-                    </button>
+            {/* ESCUDOS DE RIVALES EN LOS DÍAS DE PARTIDO (MODO DÍAS) */}
+            {anualGroupMode === "dias" && chart1Data.some((d: any) => d.rivalEscudo || d.rivalName) && (
+              <div style={{ display: "flex", alignItems: "center", paddingLeft: "44px", paddingRight: "44px", marginBottom: "4px", height: "22px" }}>
+                {chart1Data.map((d: any) => (
+                  <div key={`esc_${d.id}`} style={{ flex: 1, display: "flex", justifyContent: "center", alignItems: "center", minWidth: 0 }}>
+                    {d.rivalEscudo ? (
+                      <img src={d.rivalEscudo} alt={d.rivalName} title={`${d.dateLabel} · vs ${d.rivalName}`} style={{ width: "18px", height: "18px", objectFit: "contain" }} />
+                    ) : null}
                   </div>
-                  <div style={{ position: "relative", height: "22px", display: "flex", alignItems: "center" }}>
-                    <div style={{ position: "absolute", left: 0, right: 0, height: "5px", background: "#e2e8f0", borderRadius: "999px" }} />
-                    <div style={{ position: "absolute", left: `${(sIdx / maxI) * 100}%`, width: `${((eIdx - sIdx) / maxI) * 100}%`, height: "5px", background: "#0284c7", borderRadius: "999px" }} />
-                    <input type="range" min={0} max={maxI} value={sIdx} onChange={(e) => setZoomStartIdx(Math.min(Number(e.target.value), eIdx))} style={{ position: "absolute", width: "100%", accentColor: "#1e3a8a" }} />
-                    <input type="range" min={0} max={maxI} value={eIdx} onChange={(e) => setZoomEndIdx(Math.max(Number(e.target.value), sIdx))} style={{ position: "absolute", width: "100%", accentColor: "#e11d48" }} />
-                  </div>
-                </div>
-              );
-            })()}
+                ))}
+              </div>
+            )}
 
             {/* Render Recharts ComposedChart Gráfico 1 */}
             <div className="team-chart-screen-plot" style={{ width: "100%", height: 260 }}>
@@ -2382,6 +2362,69 @@ function InformeMesocicloContent() {
                 )}
               </ResponsiveContainer>
             </div>
+
+            {/* ZOOM CON 2 SLIDERS + FECHAS MANUALES DEBAJO DE LAS FECHAS (MODO DÍAS) */}
+            {anualGroupMode === "dias" && (() => {
+              const mcs = activeMicrocycles.length > 0 ? activeMicrocycles : allMicrocycles;
+              const starts = mcs.map((m) => m.start).filter(Boolean).sort();
+              const ends = mcs.map((m) => m.end).filter(Boolean).sort();
+              if (starts.length === 0 || ends.length === 0) return null;
+              const startD = new Date(starts[0] + "T12:00:00");
+              const endD = new Date(ends[ends.length - 1] + "T12:00:00");
+              const fullDates: string[] = [];
+              for (let dt = new Date(startD); dt <= endD; dt.setDate(dt.getDate() + 1)) {
+                fullDates.push(dt.toISOString().slice(0, 10));
+              }
+              const maxI = Math.max(0, fullDates.length - 1);
+              if (maxI < 1) return null;
+              const sIdx = Math.min(zoomStartIdx, maxI);
+              const eIdx = Math.max(sIdx, Math.min(zoomEndIdx === 0 && maxI > 0 ? maxI : zoomEndIdx, maxI));
+              return (
+                <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "8px 12px", marginTop: "6px", marginBottom: "6px" }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "8px", fontSize: "11px", fontWeight: 800, color: "#1e3a8a", marginBottom: "6px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                      <span>🔍 Zoom fechas ({eIdx - sIdx + 1} días):</span>
+                      <input
+                        type="date"
+                        value={fullDates[sIdx]}
+                        min={fullDates[0]}
+                        max={fullDates[eIdx]}
+                        onChange={(e) => {
+                          const idx = fullDates.indexOf(e.target.value);
+                          if (idx >= 0) setZoomStartIdx(Math.min(idx, eIdx));
+                        }}
+                        style={{ padding: "2px 6px", borderRadius: "5px", border: "1px solid #cbd5e1", fontSize: "11px", fontWeight: 700, color: "#1e3a8a" }}
+                      />
+                      <span>→</span>
+                      <input
+                        type="date"
+                        value={fullDates[eIdx]}
+                        min={fullDates[sIdx]}
+                        max={fullDates[maxI]}
+                        onChange={(e) => {
+                          const idx = fullDates.indexOf(e.target.value);
+                          if (idx >= 0) setZoomEndIdx(Math.max(idx, sIdx));
+                        }}
+                        style={{ padding: "2px 6px", borderRadius: "5px", border: "1px solid #cbd5e1", fontSize: "11px", fontWeight: 700, color: "#e11d48" }}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { setZoomStartIdx(0); setZoomEndIdx(maxI); }}
+                      style={{ border: "none", background: "transparent", color: "#0284c7", fontWeight: 800, cursor: "pointer", fontSize: "11px" }}
+                    >
+                      Restablecer
+                    </button>
+                  </div>
+                  <div style={{ position: "relative", height: "22px", display: "flex", alignItems: "center" }}>
+                    <div style={{ position: "absolute", left: 0, right: 0, height: "5px", background: "#e2e8f0", borderRadius: "999px" }} />
+                    <div style={{ position: "absolute", left: `${(sIdx / maxI) * 100}%`, width: `${((eIdx - sIdx) / maxI) * 100}%`, height: "5px", background: "#0284c7", borderRadius: "999px" }} />
+                    <input type="range" min={0} max={maxI} value={sIdx} onChange={(e) => setZoomStartIdx(Math.min(Number(e.target.value), eIdx))} style={{ position: "absolute", width: "100%", accentColor: "#1e3a8a" }} />
+                    <input type="range" min={0} max={maxI} value={eIdx} onChange={(e) => setZoomEndIdx(Math.max(Number(e.target.value), sIdx))} style={{ position: "absolute", width: "100%", accentColor: "#e11d48" }} />
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Campo Limpio de Comentario debajo del Gráfico 1 */}
             <div style={{ marginTop: "4px" }}>
@@ -2770,6 +2813,69 @@ function InformeMesocicloContent() {
                 )}
               </ResponsiveContainer>
             </div>
+
+            {/* ZOOM CON 2 SLIDERS + FECHAS MANUALES DEBAJO DE LAS FECHAS (MODO DÍAS) */}
+            {anualGroupMode === "dias" && (() => {
+              const mcs = activeMicrocycles.length > 0 ? activeMicrocycles : allMicrocycles;
+              const starts = mcs.map((m) => m.start).filter(Boolean).sort();
+              const ends = mcs.map((m) => m.end).filter(Boolean).sort();
+              if (starts.length === 0 || ends.length === 0) return null;
+              const startD = new Date(starts[0] + "T12:00:00");
+              const endD = new Date(ends[ends.length - 1] + "T12:00:00");
+              const fullDates: string[] = [];
+              for (let dt = new Date(startD); dt <= endD; dt.setDate(dt.getDate() + 1)) {
+                fullDates.push(dt.toISOString().slice(0, 10));
+              }
+              const maxI = Math.max(0, fullDates.length - 1);
+              if (maxI < 1) return null;
+              const sIdx = Math.min(zoomStartIdx, maxI);
+              const eIdx = Math.max(sIdx, Math.min(zoomEndIdx === 0 && maxI > 0 ? maxI : zoomEndIdx, maxI));
+              return (
+                <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "8px 12px", marginTop: "6px", marginBottom: "6px" }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "8px", fontSize: "11px", fontWeight: 800, color: "#1e3a8a", marginBottom: "6px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                      <span>🔍 Zoom fechas ({eIdx - sIdx + 1} días):</span>
+                      <input
+                        type="date"
+                        value={fullDates[sIdx]}
+                        min={fullDates[0]}
+                        max={fullDates[eIdx]}
+                        onChange={(e) => {
+                          const idx = fullDates.indexOf(e.target.value);
+                          if (idx >= 0) setZoomStartIdx(Math.min(idx, eIdx));
+                        }}
+                        style={{ padding: "2px 6px", borderRadius: "5px", border: "1px solid #cbd5e1", fontSize: "11px", fontWeight: 700, color: "#1e3a8a" }}
+                      />
+                      <span>→</span>
+                      <input
+                        type="date"
+                        value={fullDates[eIdx]}
+                        min={fullDates[sIdx]}
+                        max={fullDates[maxI]}
+                        onChange={(e) => {
+                          const idx = fullDates.indexOf(e.target.value);
+                          if (idx >= 0) setZoomEndIdx(Math.max(idx, sIdx));
+                        }}
+                        style={{ padding: "2px 6px", borderRadius: "5px", border: "1px solid #cbd5e1", fontSize: "11px", fontWeight: 700, color: "#e11d48" }}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { setZoomStartIdx(0); setZoomEndIdx(maxI); }}
+                      style={{ border: "none", background: "transparent", color: "#0284c7", fontWeight: 800, cursor: "pointer", fontSize: "11px" }}
+                    >
+                      Restablecer
+                    </button>
+                  </div>
+                  <div style={{ position: "relative", height: "22px", display: "flex", alignItems: "center" }}>
+                    <div style={{ position: "absolute", left: 0, right: 0, height: "5px", background: "#e2e8f0", borderRadius: "999px" }} />
+                    <div style={{ position: "absolute", left: `${(sIdx / maxI) * 100}%`, width: `${((eIdx - sIdx) / maxI) * 100}%`, height: "5px", background: "#0284c7", borderRadius: "999px" }} />
+                    <input type="range" min={0} max={maxI} value={sIdx} onChange={(e) => setZoomStartIdx(Math.min(Number(e.target.value), eIdx))} style={{ position: "absolute", width: "100%", accentColor: "#1e3a8a" }} />
+                    <input type="range" min={0} max={maxI} value={eIdx} onChange={(e) => setZoomEndIdx(Math.max(Number(e.target.value), sIdx))} style={{ position: "absolute", width: "100%", accentColor: "#e11d48" }} />
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Campo Limpio de Comentario debajo del Gráfico 2 */}
             <div style={{ marginTop: "4px" }}>
