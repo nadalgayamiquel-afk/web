@@ -1002,6 +1002,8 @@ function InformeMesocicloContent() {
     chart1LeftMetric,
     chart1RightMetric,
     chart1SortMode,
+    zoomStartIdx,
+    zoomEndIdx,
     teamGpsRecords,
     gpsFilter,
   ]);
@@ -1061,6 +1063,8 @@ function InformeMesocicloContent() {
     chart2LeftMetric,
     chart2RightMetric,
     chart2SortMode,
+    zoomStartIdx,
+    zoomEndIdx,
     teamGpsRecords,
     gpsFilter,
   ]);
