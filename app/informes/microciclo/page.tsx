@@ -520,6 +520,8 @@ function InformeGpsDiarioContent() {
   const [chart1SortMetric, setChart1SortMetric] = useState<string>("Distance(m)");
   const [chart2SortMode, setChart2SortMode] = useState<"cronologico" | "valor">("cronologico");
   const [chart2SortMetric, setChart2SortMetric] = useState<string>("MAX Speed(km/h)");
+  const [zoomStartIdx, setZoomStartIdx] = useState<number>(0);
+  const [zoomEndIdx, setZoomEndIdx] = useState<number>(0);
 
   const [tableMetrics, setTableMetrics] = useState<string[]>([
     "Distance(m)",
@@ -1256,7 +1258,12 @@ function InformeGpsDiarioContent() {
       return count > 0 ? Number((sum / count).toFixed(2)) : 0;
     }
 
-    const rawChart1Data = currentWeekInfo.dates.map(dateStr => {
+    const maxI = Math.max(0, currentWeekInfo.dates.length - 1);
+    const sIdx = Math.min(zoomStartIdx, maxI);
+    const eIdx = Math.max(sIdx, Math.min(zoomEndIdx === 0 && maxI > 0 ? maxI : zoomEndIdx, maxI));
+    const zoomedDates = currentWeekInfo.dates.slice(sIdx, eIdx + 1);
+
+    const rawChart1Data = zoomedDates.map(dateStr => {
       const d = new Date(dateStr);
       const dayName = !isNaN(d.getTime()) ? dayLabels[d.getDay()] : "";
       return {
@@ -1273,7 +1280,7 @@ function InformeGpsDiarioContent() {
       ? [...rawChart1Data].sort((a, b) => b.valSort - a.valSort)
       : rawChart1Data;
 
-    const rawChart2Data = currentWeekInfo.dates.map(dateStr => {
+    const rawChart2Data = zoomedDates.map(dateStr => {
       const d = new Date(dateStr);
       const dayName = !isNaN(d.getTime()) ? dayLabels[d.getDay()] : "";
       return {
@@ -3180,6 +3187,66 @@ function InformeGpsDiarioContent() {
                           </ComposedChart>
                         </ResponsiveContainer>
                       </div>
+
+                      {/* ZOOM CON 2 SLIDERS + FECHAS MANUALES */}
+                      {currentWeekInfo.dates.length > 1 && (() => {
+                        const fullDates = currentWeekInfo.dates;
+                        const maxI = fullDates.length - 1;
+                        const sIdx = Math.min(zoomStartIdx, maxI);
+                        const eIdx = Math.max(sIdx, Math.min(zoomEndIdx === 0 && maxI > 0 ? maxI : zoomEndIdx, maxI));
+                        return (
+                          <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "8px 12px", marginTop: "6px", marginBottom: "6px" }}>
+                            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "8px", fontSize: "11px", fontWeight: 800, color: "#1e3a8a", marginBottom: "6px" }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                                <span>🔍 Zoom fechas ({eIdx - sIdx + 1} días):</span>
+                                <input
+                                  type="date"
+                                  value={fullDates[sIdx]}
+                                  min={fullDates[0]}
+                                  max={fullDates[eIdx]}
+                                  onChange={(e) => {
+                                    const idx = fullDates.indexOf(e.target.value);
+                                    if (idx >= 0) setZoomStartIdx(Math.min(idx, eIdx));
+                                  }}
+                                  style={{ padding: "2px 6px", borderRadius: "5px", border: "1px solid #cbd5e1", fontSize: "11px", fontWeight: 700, color: "#1e3a8a" }}
+                                />
+                                <span>→</span>
+                                <input
+                                  type="date"
+                                  value={fullDates[eIdx]}
+                                  min={fullDates[sIdx]}
+                                  max={fullDates[maxI]}
+                                  onChange={(e) => {
+                                    const idx = fullDates.indexOf(e.target.value);
+                                    if (idx >= 0) setZoomEndIdx(Math.max(idx, sIdx));
+                                  }}
+                                  style={{ padding: "2px 6px", borderRadius: "5px", border: "1px solid #cbd5e1", fontSize: "11px", fontWeight: 700, color: "#1e3a8a" }}
+                                />
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => { setZoomStartIdx(0); setZoomEndIdx(maxI); }}
+                                style={{ border: "none", background: "transparent", color: "#0284c7", fontWeight: 800, cursor: "pointer", fontSize: "11px" }}
+                              >
+                                Restablecer
+                              </button>
+                            </div>
+                            <div style={{ position: "relative", height: "22px", display: "flex", alignItems: "center" }}>
+                              <div style={{ position: "absolute", left: 0, right: 0, height: "5px", background: "#e2e8f0", borderRadius: "999px" }} />
+                              <div style={{ position: "absolute", left: `${(sIdx / maxI) * 100}%`, width: `${((eIdx - sIdx) / maxI) * 100}%`, height: "5px", background: "#0284c7", borderRadius: "999px" }} />
+                              <input type="range" className="dual-range-input" min={0} max={maxI} value={sIdx} onChange={(e) => setZoomStartIdx(Math.min(Number(e.target.value), eIdx))} style={{ position: "absolute", width: "100%", pointerEvents: "none" }} />
+                              <input type="range" className="dual-range-input" min={0} max={maxI} value={eIdx} onChange={(e) => setZoomEndIdx(Math.max(Number(e.target.value), sIdx))} style={{ position: "absolute", width: "100%", pointerEvents: "none" }} />
+                              <style>{`
+                                .dual-range-input { -webkit-appearance: none; appearance: none; background: transparent; margin: 0; }
+                                .dual-range-input::-webkit-slider-runnable-track { background: transparent; height: 5px; }
+                                .dual-range-input::-moz-range-track { background: transparent; height: 5px; }
+                                .dual-range-input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; pointer-events: auto; cursor: pointer; width: 16px; height: 16px; border-radius: 50%; background: #1e3a8a; border: 2px solid #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.3); margin-top: -5.5px; }
+                                .dual-range-input::-moz-range-thumb { pointer-events: auto; cursor: pointer; width: 16px; height: 16px; border-radius: 50%; background: #1e3a8a; border: 2px solid #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
+                              `}</style>
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                       {/* Campo Limpio de Comentario debajo del Gráfico 1 */}
                       <div style={{ marginTop: "4px" }}>
