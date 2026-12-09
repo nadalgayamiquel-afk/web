@@ -658,6 +658,8 @@ function InformeMesocicloContent() {
     }
     return "barras";
   });
+  const [showTrend5, setShowTrend5] = useState<boolean>(false);
+  const [showTeamShadow, setShowTeamShadow] = useState<boolean>(true);
 
   const handleSetChart1Type = (t: "barras" | "lineas") => {
     setChart1Type(t);
@@ -981,7 +983,12 @@ function InformeMesocicloContent() {
     if (chart1SortMode === "valor") {
       return [...data].sort((a, b) => b.Y1 - a.Y1);
     }
-    return data;
+    return data.map((item, idx, arr) => {
+      const slice = arr.slice(Math.max(0, idx - 4), idx + 1);
+      const t1 = Math.round((slice.reduce((s, x) => s + (x.Y1 || 0), 0) / slice.length) * 10) / 10;
+      const t2 = Math.round((slice.reduce((s, x) => s + (x.Y2 || 0), 0) / slice.length) * 10) / 10;
+      return { ...item, Y1_trend: t1, Y2_trend: t2 };
+    });
   }, [
     activeMicrocycles,
     subView,
@@ -1840,6 +1847,41 @@ function InformeMesocicloContent() {
                     </button>
                   </div>
 
+                  <button
+                    type="button"
+                    onClick={() => setShowTrend5((v) => !v)}
+                    style={{
+                      fontSize: "10.5px",
+                      fontWeight: 700,
+                      padding: "2px 8px",
+                      borderRadius: "4px",
+                      border: "1px solid #cbd5e1",
+                      background: showTrend5 ? "#0f172a" : "#ffffff",
+                      color: showTrend5 ? "#ffffff" : "#475569",
+                      cursor: "pointer",
+                    }}
+                  >
+                    📈 Tendencia 5 mic.
+                  </button>
+                  {subView === "jugador" && (
+                    <button
+                      type="button"
+                      onClick={() => setShowTeamShadow((v) => !v)}
+                      style={{
+                        fontSize: "10.5px",
+                        fontWeight: 700,
+                        padding: "2px 8px",
+                        borderRadius: "4px",
+                        border: "1px solid #cbd5e1",
+                        background: showTeamShadow ? "#e2e8f0" : "#ffffff",
+                        color: "#0f172a",
+                        cursor: "pointer",
+                      }}
+                    >
+                      👥 Sombra Equipo
+                    </button>
+                  )}
+
                   <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
                     <span style={{ fontSize: "11px", fontWeight: 700, color: "#475569" }}>Ordenar:</span>
                     <select
@@ -1978,7 +2020,7 @@ function InformeMesocicloContent() {
                       }}
                     />
                     {/* Media Equipo Variable 1 (Y1) - Más fina y sombreada del color de la variable */}
-                    {subView === "jugador" && (
+                    {subView === "jugador" && showTeamShadow && (
                       <Line
                         yAxisId="left"
                         type="monotone"
@@ -2012,7 +2054,7 @@ function InformeMesocicloContent() {
                     </Line>
 
                     {/* Media Equipo Variable 2 (Y2) - Más fina y sombreada del color de la variable */}
-                    {subView === "jugador" && (
+                    {subView === "jugador" && showTeamShadow && (
                       <Line
                         yAxisId="right"
                         type="monotone"
@@ -2044,6 +2086,12 @@ function InformeMesocicloContent() {
                         formatter={(val: any) => (typeof val === "number" ? (val > 100 ? Math.round(val) : val) : val)}
                       />
                     </Line>
+                    {showTrend5 && (
+                      <>
+                        <Line yAxisId="left" type="monotone" dataKey="Y1_trend" name={`Tendencia 5 mic. (${m1Left.label})`} stroke="#0284c7" strokeWidth={2} strokeDasharray="6 3" dot={false} />
+                        <Line yAxisId="right" type="monotone" dataKey="Y2_trend" name={`Tendencia 5 mic. (${m1Right.label})`} stroke="#dc2626" strokeWidth={2} strokeDasharray="6 3" dot={false} />
+                      </>
+                    )}
                   </ComposedChart>
                 ) : (
                   <ComposedChart data={chart1Data} margin={{ top: 18, right: 0, left: 0, bottom: 25 }} barCategoryGap="2%">
@@ -2111,6 +2159,12 @@ function InformeMesocicloContent() {
                         formatter={(val: any) => (typeof val === "number" ? (val > 100 ? Math.round(val) : val) : val)}
                       />
                     </Scatter>
+                    {showTrend5 && (
+                      <>
+                        <Line yAxisId="left" type="monotone" dataKey="Y1_trend" name={`Tendencia 5 mic. (${m1Left.label})`} stroke="#0284c7" strokeWidth={2} strokeDasharray="6 3" dot={false} />
+                        <Line yAxisId="right" type="monotone" dataKey="Y2_trend" name={`Tendencia 5 mic. (${m1Right.label})`} stroke="#dc2626" strokeWidth={2} strokeDasharray="6 3" dot={false} />
+                      </>
+                    )}
                   </ComposedChart>
                 )}
               </ResponsiveContainer>
@@ -2366,7 +2420,7 @@ function InformeMesocicloContent() {
                       }}
                     />
                     {/* Media Equipo Variable 1 (Y1) - Más fina y sombreada del color de la variable */}
-                    {subView === "jugador" && (
+                    {subView === "jugador" && showTeamShadow && (
                       <Line
                         yAxisId="left"
                         type="monotone"
@@ -2400,7 +2454,7 @@ function InformeMesocicloContent() {
                     </Line>
 
                     {/* Media Equipo Variable 2 (Y2) - Más fina y sombreada del color de la variable */}
-                    {subView === "jugador" && (
+                    {subView === "jugador" && showTeamShadow && (
                       <Line
                         yAxisId="right"
                         type="monotone"
@@ -2432,6 +2486,12 @@ function InformeMesocicloContent() {
                         formatter={(val: any) => (typeof val === "number" ? (val > 100 ? Math.round(val) : val) : val)}
                       />
                     </Line>
+                    {showTrend5 && (
+                      <>
+                        <Line yAxisId="left" type="monotone" dataKey="Y1_trend" name={`Tendencia 5 mic. (${m1Left.label})`} stroke="#0284c7" strokeWidth={2} strokeDasharray="6 3" dot={false} />
+                        <Line yAxisId="right" type="monotone" dataKey="Y2_trend" name={`Tendencia 5 mic. (${m1Right.label})`} stroke="#dc2626" strokeWidth={2} strokeDasharray="6 3" dot={false} />
+                      </>
+                    )}
                   </ComposedChart>
                 ) : (
                   <ComposedChart data={chart2Data} margin={{ top: 18, right: 0, left: 0, bottom: 25 }} barCategoryGap="2%">
@@ -2499,6 +2559,12 @@ function InformeMesocicloContent() {
                         formatter={(val: any) => (typeof val === "number" ? (val > 100 ? Math.round(val) : val) : val)}
                       />
                     </Scatter>
+                    {showTrend5 && (
+                      <>
+                        <Line yAxisId="left" type="monotone" dataKey="Y1_trend" name={`Tendencia 5 mic. (${m1Left.label})`} stroke="#0284c7" strokeWidth={2} strokeDasharray="6 3" dot={false} />
+                        <Line yAxisId="right" type="monotone" dataKey="Y2_trend" name={`Tendencia 5 mic. (${m1Right.label})`} stroke="#dc2626" strokeWidth={2} strokeDasharray="6 3" dot={false} />
+                      </>
+                    )}
                   </ComposedChart>
                 )}
               </ResponsiveContainer>
