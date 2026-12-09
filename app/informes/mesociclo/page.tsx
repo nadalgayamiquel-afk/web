@@ -1048,7 +1048,12 @@ function InformeMesocicloContent() {
     if (chart2SortMode === "valor") {
       return [...data].sort((a, b) => b.Y1 - a.Y1);
     }
-    return data;
+    return data.map((item, idx, arr) => {
+      const slice = arr.slice(Math.max(0, idx - 4), idx + 1);
+      const t1 = Math.round((slice.reduce((s, x) => s + (x.Y1 || 0), 0) / slice.length) * 10) / 10;
+      const t2 = Math.round((slice.reduce((s, x) => s + (x.Y2 || 0), 0) / slice.length) * 10) / 10;
+      return { ...item, Y1_trend: t1, Y2_trend: t2 };
+    });
   }, [
     activeMicrocycles,
     subView,
@@ -1861,34 +1866,34 @@ function InformeMesocicloContent() {
                     type="button"
                     onClick={() => setShowTrend5((v) => !v)}
                     style={{
-                      fontSize: "10.5px",
-                      fontWeight: 700,
-                      padding: "2px 8px",
+                      fontSize: "9.5px",
+                      fontWeight: 600,
+                      padding: "1px 6px",
                       borderRadius: "4px",
-                      border: "1px solid #cbd5e1",
-                      background: showTrend5 ? "#0f172a" : "#ffffff",
-                      color: showTrend5 ? "#ffffff" : "#475569",
+                      border: "1px solid #e2e8f0",
+                      background: showTrend5 ? "#e2e8f0" : "#f8fafc",
+                      color: showTrend5 ? "#0f172a" : "#64748b",
                       cursor: "pointer",
                     }}
                   >
-                    📈 Tendencia 5 mic.
+                    Tend. 5m
                   </button>
                   {subView === "jugador" && (
                     <button
                       type="button"
                       onClick={() => setShowTeamShadow((v) => !v)}
                       style={{
-                        fontSize: "10.5px",
-                        fontWeight: 700,
-                        padding: "2px 8px",
+                        fontSize: "9.5px",
+                        fontWeight: 600,
+                        padding: "1px 6px",
                         borderRadius: "4px",
-                        border: "1px solid #cbd5e1",
-                        background: showTeamShadow ? "#e2e8f0" : "#ffffff",
-                        color: "#0f172a",
+                        border: "1px solid #e2e8f0",
+                        background: showTeamShadow ? "#e2e8f0" : "#f8fafc",
+                        color: showTeamShadow ? "#0f172a" : "#64748b",
                         cursor: "pointer",
                       }}
                     >
-                      👥 Sombra Equipo
+                      Sombra Eq.
                     </button>
                   )}
 
@@ -2319,6 +2324,41 @@ function InformeMesocicloContent() {
                       📈 Líneas
                     </button>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowTrend5((v) => !v)}
+                    style={{
+                      fontSize: "9.5px",
+                      fontWeight: 600,
+                      padding: "1px 6px",
+                      borderRadius: "4px",
+                      border: "1px solid #e2e8f0",
+                      background: showTrend5 ? "#e2e8f0" : "#f8fafc",
+                      color: showTrend5 ? "#0f172a" : "#64748b",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Tend. 5m
+                  </button>
+                  {subView === "jugador" && (
+                    <button
+                      type="button"
+                      onClick={() => setShowTeamShadow((v) => !v)}
+                      style={{
+                        fontSize: "9.5px",
+                        fontWeight: 600,
+                        padding: "1px 6px",
+                        borderRadius: "4px",
+                        border: "1px solid #e2e8f0",
+                        background: showTeamShadow ? "#e2e8f0" : "#f8fafc",
+                        color: showTeamShadow ? "#0f172a" : "#64748b",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Sombra Eq.
+                    </button>
+                  )}
 
                   <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
                     <span style={{ fontSize: "11px", fontWeight: 700, color: "#475569" }}>Ordenar:</span>
