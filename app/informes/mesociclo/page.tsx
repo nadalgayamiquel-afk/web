@@ -660,6 +660,8 @@ function InformeMesocicloContent() {
   });
   const [showTrend5, setShowTrend5] = useState<boolean>(false);
   const [showTeamShadow, setShowTeamShadow] = useState<boolean>(true);
+  const [zoomStartIdx, setZoomStartIdx] = useState<number>(0);
+  const [zoomEndIdx, setZoomEndIdx] = useState<number>(0);
 
   const handleSetChart1Type = (t: "barras" | "lineas") => {
     setChart1Type(t);
@@ -948,7 +950,11 @@ function InformeMesocicloContent() {
   // Datos para Gráfico 1 (Barras o Líneas con abreviaturas M, L, C, DP)
   const chart1Data = useMemo(() => {
     const isPlayer = subView === "jugador" && Boolean(jugador);
-    const data = activeMicrocycles.map((mc) => {
+    const maxI = Math.max(0, activeMicrocycles.length - 1);
+    const sIdx = Math.min(zoomStartIdx, maxI);
+    const eIdx = Math.max(sIdx, Math.min(zoomEndIdx === 0 && maxI > 0 ? maxI : zoomEndIdx, maxI));
+    const zoomedMcs = activeMicrocycles.slice(sIdx, eIdx + 1);
+    const data = zoomedMcs.map((mc) => {
       const s = formatDateDDMM(mc.start);
       const e = formatDateDDMM(mc.end);
       const tipo = getMicrocycleType(mc);
@@ -1003,7 +1009,11 @@ function InformeMesocicloContent() {
   // Datos para Gráfico 2 (Barras o Líneas con abreviaturas M, L, C, DP)
   const chart2Data = useMemo(() => {
     const isPlayer = subView === "jugador" && Boolean(jugador);
-    const data = activeMicrocycles.map((mc) => {
+    const maxI = Math.max(0, activeMicrocycles.length - 1);
+    const sIdx = Math.min(zoomStartIdx, maxI);
+    const eIdx = Math.max(sIdx, Math.min(zoomEndIdx === 0 && maxI > 0 ? maxI : zoomEndIdx, maxI));
+    const zoomedMcs = activeMicrocycles.slice(sIdx, eIdx + 1);
+    const data = zoomedMcs.map((mc) => {
       const s = formatDateDDMM(mc.start);
       const e = formatDateDDMM(mc.end);
       const tipo = getMicrocycleType(mc);
@@ -2169,6 +2179,34 @@ function InformeMesocicloContent() {
                 )}
               </ResponsiveContainer>
             </div>
+            {activeMicrocycles.length > 1 && (() => {
+              const maxI = activeMicrocycles.length - 1;
+              const sIdx = Math.min(zoomStartIdx, maxI);
+              const eIdx = Math.max(sIdx, Math.min(zoomEndIdx === 0 && maxI > 0 ? maxI : zoomEndIdx, maxI));
+              return (
+                <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "8px 12px", marginTop: "6px", marginBottom: "6px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "11px", fontWeight: 800, color: "#1e3a8a", marginBottom: "4px" }}>
+                    <span>🔍 Zoom microciclos: {formatDateDDMM(activeMicrocycles[sIdx].start)} → {formatDateDDMM(activeMicrocycles[eIdx].end)} ({eIdx - sIdx + 1} mic.)</span>
+                    <button type="button" onClick={() => { setZoomStartIdx(0); setZoomEndIdx(maxI); }} style={{ border: "none", background: "transparent", color: "#0284c7", fontWeight: 800, cursor: "pointer", fontSize: "11px" }}>
+                      Restablecer
+                    </button>
+                  </div>
+                  <div style={{ position: "relative", height: "22px", display: "flex", alignItems: "center" }}>
+                    <div style={{ position: "absolute", left: 0, right: 0, height: "5px", background: "#e2e8f0", borderRadius: "999px" }} />
+                    <div style={{ position: "absolute", left: `${(sIdx / maxI) * 100}%`, width: `${((eIdx - sIdx) / maxI) * 100}%`, height: "5px", background: "#0284c7", borderRadius: "999px" }} />
+                    <input type="range" className="dual-range-input" min={0} max={maxI} value={sIdx} onChange={(e) => setZoomStartIdx(Math.min(Number(e.target.value), eIdx))} style={{ position: "absolute", width: "100%", pointerEvents: "none" }} />
+                    <input type="range" className="dual-range-input" min={0} max={maxI} value={eIdx} onChange={(e) => setZoomEndIdx(Math.max(Number(e.target.value), sIdx))} style={{ position: "absolute", width: "100%", pointerEvents: "none" }} />
+                    <style>{`
+                      .dual-range-input { -webkit-appearance: none; appearance: none; background: transparent; margin: 0; }
+                      .dual-range-input::-webkit-slider-runnable-track { background: transparent; height: 5px; }
+                      .dual-range-input::-moz-range-track { background: transparent; height: 5px; }
+                      .dual-range-input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; pointer-events: auto; cursor: pointer; width: 16px; height: 16px; border-radius: 50%; background: #1e3a8a; border: 2px solid #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.3); margin-top: -5.5px; }
+                      .dual-range-input::-moz-range-thumb { pointer-events: auto; cursor: pointer; width: 16px; height: 16px; border-radius: 50%; background: #1e3a8a; border: 2px solid #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
+                    `}</style>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Campo Limpio de Comentario debajo del Gráfico 1 */}
             <div style={{ marginTop: "4px" }}>
@@ -2569,6 +2607,34 @@ function InformeMesocicloContent() {
                 )}
               </ResponsiveContainer>
             </div>
+            {activeMicrocycles.length > 1 && (() => {
+              const maxI = activeMicrocycles.length - 1;
+              const sIdx = Math.min(zoomStartIdx, maxI);
+              const eIdx = Math.max(sIdx, Math.min(zoomEndIdx === 0 && maxI > 0 ? maxI : zoomEndIdx, maxI));
+              return (
+                <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "8px 12px", marginTop: "6px", marginBottom: "6px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "11px", fontWeight: 800, color: "#1e3a8a", marginBottom: "4px" }}>
+                    <span>🔍 Zoom microciclos: {formatDateDDMM(activeMicrocycles[sIdx].start)} → {formatDateDDMM(activeMicrocycles[eIdx].end)} ({eIdx - sIdx + 1} mic.)</span>
+                    <button type="button" onClick={() => { setZoomStartIdx(0); setZoomEndIdx(maxI); }} style={{ border: "none", background: "transparent", color: "#0284c7", fontWeight: 800, cursor: "pointer", fontSize: "11px" }}>
+                      Restablecer
+                    </button>
+                  </div>
+                  <div style={{ position: "relative", height: "22px", display: "flex", alignItems: "center" }}>
+                    <div style={{ position: "absolute", left: 0, right: 0, height: "5px", background: "#e2e8f0", borderRadius: "999px" }} />
+                    <div style={{ position: "absolute", left: `${(sIdx / maxI) * 100}%`, width: `${((eIdx - sIdx) / maxI) * 100}%`, height: "5px", background: "#0284c7", borderRadius: "999px" }} />
+                    <input type="range" className="dual-range-input" min={0} max={maxI} value={sIdx} onChange={(e) => setZoomStartIdx(Math.min(Number(e.target.value), eIdx))} style={{ position: "absolute", width: "100%", pointerEvents: "none" }} />
+                    <input type="range" className="dual-range-input" min={0} max={maxI} value={eIdx} onChange={(e) => setZoomEndIdx(Math.max(Number(e.target.value), sIdx))} style={{ position: "absolute", width: "100%", pointerEvents: "none" }} />
+                    <style>{`
+                      .dual-range-input { -webkit-appearance: none; appearance: none; background: transparent; margin: 0; }
+                      .dual-range-input::-webkit-slider-runnable-track { background: transparent; height: 5px; }
+                      .dual-range-input::-moz-range-track { background: transparent; height: 5px; }
+                      .dual-range-input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; pointer-events: auto; cursor: pointer; width: 16px; height: 16px; border-radius: 50%; background: #1e3a8a; border: 2px solid #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.3); margin-top: -5.5px; }
+                      .dual-range-input::-moz-range-thumb { pointer-events: auto; cursor: pointer; width: 16px; height: 16px; border-radius: 50%; background: #1e3a8a; border: 2px solid #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
+                    `}</style>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Campo Limpio de Comentario debajo del Gráfico 2 */}
             <div style={{ marginTop: "4px" }}>
