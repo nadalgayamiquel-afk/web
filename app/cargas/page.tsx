@@ -397,6 +397,15 @@ function CargasContent() {
   const [bleDevices, setBleDevices] = useState<BleDeviceEntry[]>([]);
   const [bleError, setBleError] = useState<string | null>(null);
   const [showHybridAndKcal, setShowHybridAndKcal] = useState<boolean>(false);
+  const [blePlayerMap, setBlePlayerMap] = useState<Record<string, string>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const raw = localStorage.getItem("ble_device_player_map_v1");
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
   const bleDevicesRef = useRef<BleDeviceEntry[]>([]);
   useEffect(() => {
     bleDevicesRef.current = bleDevices;
@@ -406,11 +415,11 @@ function CargasContent() {
     const server = await device.gatt.connect();
     const service = await server.getPrimaryService("heart_rate");
     const char = await service.getCharacteristic("heart_rate_measurement");
-    await char.startNotifications();
-    char.addEventListener("characteristicvaluechanged", (ev: any) => {
+    char.oncharacteristicvaluechanged = (ev: any) => {
       const val: DataView = ev.target.value;
+      if (!val || val.byteLength < 2) return;
       const flags = val.getUint8(0);
-      const hr = (flags & 0x01) !== 0 ? val.getUint16(1, true) : val.getUint8(1);
+      const hr = (flags & 0x01) !== 0 && val.byteLength >= 3 ? val.getUint16(1, true) : val.getUint8(1);
       const zIdx = hr > 171 ? 4 : hr >= 153 ? 3 : hr >= 134 ? 2 : hr >= 115 ? 1 : 0;
       const kcalPerSec = Math.max(0, (hr * 0.65 - 40) / 60 / 60);
       setBleDevices((prev) =>
@@ -421,7 +430,8 @@ function CargasContent() {
           return { ...d, bpm: hr, connected: true, zoneSeconds: nextZones, kcal: d.kcal + kcalPerSec };
         })
       );
-    });
+    };
+    await char.startNotifications();
     setBleDevices((prev) => prev.map((d) => (d.id === devId ? { ...d, connected: true } : d)));
   };
 
@@ -435,7 +445,8 @@ function CargasContent() {
       const device = await (navigator as any).bluetooth.requestDevice({
         filters: [{ services: ["heart_rate"] }],
       });
-      const devId = device.id || `${brand}_${Date.now()}`;
+      const devId = device.id || `${brand}_${device.name || Date.now()}`;
+      const savedPlayerId = blePlayerMap[devId] || (device.name ? blePlayerMap[device.name] : "") || "";
       const existing = bleDevicesRef.current.find((d) => d.id === devId);
       if (!existing) {
         setBleDevices((prev) => [
@@ -444,7 +455,7 @@ function CargasContent() {
             id: devId,
             name: device.name || brand,
             brand,
-            playerId: "",
+            playerId: savedPlayerId,
             bpm: null,
             connected: true,
             zoneSeconds: [0, 0, 0, 0, 0],
@@ -2431,6 +2442,11 @@ function CargasContent() {
                               onChange={(e) => {
                                 const pid = e.target.value;
                                 setBleDevices((prev) => prev.map((d) => (d.id === dev.id ? { ...d, playerId: pid } : d)));
+                                setBlePlayerMap((prev) => {
+                                  const next = { ...prev, [dev.id]: pid, [dev.name]: pid };
+                                  try { localStorage.setItem("ble_device_player_map_v1", JSON.stringify(next)); } catch {}
+                                  return next;
+                                });
                               }}
                               style={{ padding: "5px 6px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "11.5px", fontWeight: 700, background: "#ffffff" }}
                             >
