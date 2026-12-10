@@ -468,7 +468,7 @@ function CargasContent() {
           }
           const nextZones: [number, number, number, number, number] = [...d.zoneSeconds] as any;
           nextZones[zIdx] += 1;
-          const nextHist = [...d.history.slice(-119), { t: nowStr, hr }];
+          const nextHist = [...d.history, { t: nowStr, hr }];
           return { ...d, bpm: hr, connected: true, zoneSeconds: nextZones, kcal: d.kcal + kcalPerSec, history: nextHist };
         })
       );
