@@ -1801,6 +1801,107 @@ function InformeMesocicloContent() {
           </div>
         </div>
 
+        {/* BARRA DE TAREAS DE LA SESIÓN (ESTILO INFORME SESIÓN) */}
+        {anualGroupMode === "dias" && anualMdFilter === "MD" && availableMdTareas.length > 0 && (
+          <div
+            className="no-print"
+            style={{
+              background: "#ffffff",
+              border: "1px solid #cbd5e1",
+              borderRadius: "10px",
+              padding: "10px 14px",
+              marginBottom: "10px",
+              boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "8px", paddingBottom: "6px", borderBottom: "1px solid #e2e8f0" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                <span style={{ fontSize: "12px", fontWeight: 900, color: "#1e3a8a" }}>
+                  📋 TAREAS DE LA SESIÓN ({anualMatchPeriods.length === 0 ? availableMdTareas.length : anualMatchPeriods.length}/{availableMdTareas.length} ACTIVADAS)
+                </span>
+                <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 500 }}>
+                  (Desmarca una casilla para restar o excluir los valores de esa tarea)
+                </span>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                <button
+                  type="button"
+                  onClick={() => setAnualMatchPeriods([])}
+                  style={{
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    padding: "3px 9px",
+                    borderRadius: "6px",
+                    border: "1px solid #cbd5e1",
+                    background: "#f8fafc",
+                    color: "#334155",
+                    cursor: "pointer",
+                  }}
+                >
+                  ✓ Todas
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAnualMatchPeriods(["__NONE__"])}
+                  style={{
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    padding: "3px 9px",
+                    borderRadius: "6px",
+                    border: "1px solid #fecaca",
+                    background: "#fef2f2",
+                    color: "#dc2626",
+                    cursor: "pointer",
+                  }}
+                >
+                  ✕ Ninguna
+                </button>
+              </div>
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+              {availableMdTareas.map((tareaName) => {
+                const isChecked = anualMatchPeriods.length === 0 || anualMatchPeriods.includes(tareaName);
+                return (
+                  <label
+                    key={tareaName}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      padding: "4px 10px",
+                      borderRadius: "8px",
+                      border: isChecked ? "1.5px solid #2563eb" : "1px solid #cbd5e1",
+                      background: isChecked ? "#eff6ff" : "#f8fafc",
+                      color: isChecked ? "#1e3a8a" : "#64748b",
+                      fontSize: "11px",
+                      fontWeight: 800,
+                      cursor: "pointer",
+                      textTransform: "uppercase",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() => {
+                        if (anualMatchPeriods.length === 0) {
+                          setAnualMatchPeriods(availableMdTareas.filter((t) => t !== tareaName));
+                        } else {
+                          const next = anualMatchPeriods.filter((x) => x !== "__NONE__");
+                          const updated = next.includes(tareaName)
+                            ? next.filter((x) => x !== tareaName)
+                            : [...next, tareaName];
+                          setAnualMatchPeriods(updated.length === availableMdTareas.length ? [] : updated.length === 0 ? ["__NONE__"] : updated);
+                        }
+                      }}
+                    />
+                    {tareaName}
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* ZOOM CON 2 PUNTOS MÓVILES PARA FILTRAR ENTRE FECHAS (MODO DÍAS) */}
         {anualGroupMode === "dias" && (() => {
           const allDates = Array.from(new Set((allMicrocycles || []).flatMap((m: any) => (m.days || []).map((d: any) => d.fecha)).filter(Boolean))).sort();
