@@ -655,7 +655,8 @@ function InformeMesocicloContent() {
   });
   const [anualGroupMode, setAnualGroupMode] = useState<"microciclos" | "dias">("dias");
   const [anualMdFilter, setAnualMdFilter] = useState<string>("ALL");
-  const [anualMatchPeriodFilter, setAnualMatchPeriodFilter] = useState<"ALL" | "SOLO_PARTIDO" | "1P" | "2P" | "PRORROGA">("ALL");
+  const [anualMatchPeriods, setAnualMatchPeriods] = useState<string[]>([]);
+  const [anualExcludeWarmup, setAnualExcludeWarmup] = useState<boolean>(true);
   const [zoomStartIdx, setZoomStartIdx] = useState<number>(0);
   const [zoomEndIdx, setZoomEndIdx] = useState<number>(0);
   const [sesionesByFecha, setSesionesByFecha] = useState<Record<string, { md?: string; rival?: string }>>({});
@@ -904,20 +905,18 @@ function InformeMesocicloContent() {
 
   // Helper para calcular valores de jugador en un microciclo
   const matchesPeriodFilter = (r: any): boolean => {
-    if (anualMdFilter !== "MD" || anualMatchPeriodFilter === "ALL") return true;
+    if (anualMdFilter !== "MD") return true;
     const t = String(r.tarea || r.drill || r.periodo || "").toLowerCase();
-    if (t.includes("calent") || t.includes("warm") || t.includes("carrera") || t.includes("run")) return false;
-    if (anualMatchPeriodFilter === "SOLO_PARTIDO") return true;
-    if (anualMatchPeriodFilter === "1P") {
-      return (t.includes("1") && (t.includes("parte") || t.includes("half") || t.includes("tiempo") || t.includes("1p"))) || t === "1p";
+    if (anualExcludeWarmup && (t.includes("calent") || t.includes("warm") || t.includes("carrera") || t.includes("run"))) {
+      return false;
     }
-    if (anualMatchPeriodFilter === "2P") {
-      return (t.includes("2") && (t.includes("parte") || t.includes("half") || t.includes("tiempo") || t.includes("2p"))) || t === "2p";
-    }
-    if (anualMatchPeriodFilter === "PRORROGA") {
-      return t.includes("prorr") || t.includes("prórr") || t.includes("extra");
-    }
-    return true;
+    if (anualMatchPeriods.length === 0) return true;
+    return anualMatchPeriods.some((p) => {
+      if (p === "1P") return (t.includes("1") && (t.includes("parte") || t.includes("half") || t.includes("tiempo") || t.includes("1p"))) || t === "1p";
+      if (p === "2P") return (t.includes("2") && (t.includes("parte") || t.includes("half") || t.includes("tiempo") || t.includes("2p"))) || t === "2p";
+      if (p === "PRORROGA") return t.includes("prorr") || t.includes("prórr") || t.includes("extra");
+      return false;
+    });
   };
 
   const getPlayerValInMicrocycle = (playerId: string, mc: CustomMicrocycleDef, metricKey: string): number => {
@@ -1144,7 +1143,8 @@ function InformeMesocicloContent() {
     chart1SortMode,
     anualGroupMode,
     anualMdFilter,
-    anualMatchPeriodFilter,
+    anualMatchPeriods,
+    anualExcludeWarmup,
     teamGpsRecords,
     anualGroupMode,
     zoomStartIdx,
@@ -1282,7 +1282,8 @@ function InformeMesocicloContent() {
     chart2SortMode,
     anualGroupMode,
     anualMdFilter,
-    anualMatchPeriodFilter,
+    anualMatchPeriods,
+    anualExcludeWarmup,
     teamGpsRecords,
     gpsFilter,
   ]);
@@ -1721,26 +1722,54 @@ function InformeMesocicloContent() {
               </select>
             )}
             {anualGroupMode === "dias" && anualMdFilter === "MD" && (
-              <select
-                value={anualMatchPeriodFilter}
-                onChange={(e) => setAnualMatchPeriodFilter(e.target.value as any)}
-                style={{
-                  fontSize: "11px",
-                  fontWeight: 800,
-                  padding: "4px 8px",
-                  borderRadius: "6px",
-                  border: "1px solid #cbd5e1",
-                  background: anualMatchPeriodFilter === "ALL" ? "#ffffff" : "#fef2f2",
-                  color: anualMatchPeriodFilter === "ALL" ? "#334155" : "#991b1b",
-                  cursor: "pointer",
-                }}
-              >
-                <option value="ALL">Todo el día MD</option>
-                <option value="SOLO_PARTIDO">Solo Partido (sin calent./carreras)</option>
-                <option value="1P">1ª Parte</option>
-                <option value="2P">2ª Parte</option>
-                <option value="PRORROGA">Prórroga</option>
-              </select>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: "4px", marginLeft: "4px" }}>
+                {[
+                  { id: "1P", label: "1P" },
+                  { id: "2P", label: "2P" },
+                  { id: "PRORROGA", label: "Prórroga" },
+                ].map((opt) => {
+                  const active = anualMatchPeriods.includes(opt.id);
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() =>
+                        setAnualMatchPeriods((prev) =>
+                          prev.includes(opt.id) ? prev.filter((x) => x !== opt.id) : [...prev, opt.id]
+                        )
+                      }
+                      style={{
+                        fontSize: "10px",
+                        fontWeight: active ? 800 : 600,
+                        padding: "3px 7px",
+                        borderRadius: "5px",
+                        border: active ? "1px solid #1e3a8a" : "1px solid #cbd5e1",
+                        background: active ? "#eff6ff" : "#ffffff",
+                        color: active ? "#1e3a8a" : "#64748b",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => setAnualExcludeWarmup((v) => !v)}
+                  style={{
+                    fontSize: "10px",
+                    fontWeight: anualExcludeWarmup ? 700 : 500,
+                    padding: "3px 7px",
+                    borderRadius: "5px",
+                    border: "1px solid #cbd5e1",
+                    background: anualExcludeWarmup ? "#f1f5f9" : "#ffffff",
+                    color: anualExcludeWarmup ? "#334155" : "#94a3b8",
+                    cursor: "pointer",
+                  }}
+                >
+                  {anualExcludeWarmup ? "Sin calent." : "Con calent."}
+                </button>
+              </div>
             )}
           </div>
         </div>
