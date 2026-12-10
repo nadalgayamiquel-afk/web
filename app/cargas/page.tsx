@@ -622,6 +622,127 @@ function CargasContent() {
     } catch {}
     setBleDevices((prev) => prev.filter((d) => d.id !== devId));
   };
+
+  const hrFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleImportHrFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setBleError(null);
+    const ext = file.name.split(".").pop()?.toLowerCase() || "";
+    const samples: Array<{ t: string; hr: number }> = [];
+    let fileDate = new Date().toISOString().slice(0, 10);
+
+    try {
+      if (ext === "fit") {
+        const FitParser = (await import("fit-file-parser")).default;
+        const buf = await file.arrayBuffer();
+        const parser = new FitParser({ force: true, speedUnit: "km/h", lengthUnit: "km", temperatureUnit: "celsius" });
+        const parsed: any = await new Promise((resolve, reject) => {
+          parser.parse(buf, (err: any, data: any) => (err ? reject(err) : resolve(data)));
+        });
+        const recs: any[] = parsed?.records || [];
+        for (const r of recs) {
+          const hr = Number(r.heart_rate);
+          if (!Number.isFinite(hr) || hr < 30 || hr > 240) continue;
+          const dt = r.timestamp ? new Date(r.timestamp) : null;
+          if (dt && !isNaN(dt.getTime())) {
+            fileDate = dt.toISOString().slice(0, 10);
+            samples.push({ t: dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }), hr: Math.round(hr) });
+          } else {
+            samples.push({ t: `${samples.length}s`, hr: Math.round(hr) });
+          }
+        }
+      } else if (ext === "tcx") {
+        const text = await file.text();
+        const xml = new DOMParser().parseFromString(text, "text/xml");
+        const tps = Array.from(xml.getElementsByTagName("Trackpoint"));
+        for (const tp of tps) {
+          const hrEl = tp.getElementsByTagName("HeartRateBpm")[0]?.getElementsByTagName("Value")[0];
+          const timeEl = tp.getElementsByTagName("Time")[0];
+          const hr = Number(hrEl?.textContent);
+          if (!Number.isFinite(hr) || hr < 30 || hr > 240) continue;
+          const dt = timeEl?.textContent ? new Date(timeEl.textContent) : null;
+          if (dt && !isNaN(dt.getTime())) {
+            fileDate = dt.toISOString().slice(0, 10);
+            samples.push({ t: dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }), hr: Math.round(hr) });
+          } else {
+            samples.push({ t: `${samples.length}s`, hr: Math.round(hr) });
+          }
+        }
+      } else {
+        const text = await file.text();
+        const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        if (lines.length >= 2) {
+          const sep = lines[0].includes(";") ? ";" : ",";
+          const headers = lines[0].split(sep).map((h) => h.trim().toLowerCase());
+          const hrIdx = headers.findIndex((h) => h.includes("hr") || h.includes("fc") || h.includes("heart") || h.includes("bpm") || h.includes("ppm"));
+          const timeIdx = headers.findIndex((h) => h.includes("time") || h.includes("hora") || h.includes("fecha") || h.includes("timestamp"));
+          for (let i = 1; i < lines.length; i++) {
+            const cols = lines[i].split(sep);
+            const hr = Number(cols[hrIdx >= 0 ? hrIdx : 1]?.replace(/[^\d.]/g, ""));
+            if (!Number.isFinite(hr) || hr < 30 || hr > 240) continue;
+            const rawT = timeIdx >= 0 ? cols[timeIdx]?.trim() : "";
+            let tStr = rawT || `${samples.length}s`;
+            if (rawT && rawT.includes("T")) {
+              const dt = new Date(rawT);
+              if (!isNaN(dt.getTime())) {
+                fileDate = dt.toISOString().slice(0, 10);
+                tStr = dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+              }
+            }
+            samples.push({ t: tStr, hr: Math.round(hr) });
+          }
+        }
+      }
+
+      if (samples.length === 0) {
+        setBleError("No se encontraron datos de frecuencia cardíaca válidos en el archivo.");
+        return;
+      }
+
+      const zones: [number, number, number, number, number] = [0, 0, 0, 0, 0];
+      let kcal = 0;
+      const thresholds = getPlayerZoneThresholds("");
+      for (const s of samples) {
+        zones[getZoneIndexForHr(s.hr, thresholds)] += 1;
+        kcal += Math.max(0, (s.hr * 0.65 - 40) / 60 / 60);
+      }
+
+      const devId = `IMPORT_${Date.now()}`;
+      setBleDevices((prev) => [
+        ...prev,
+        {
+          id: devId,
+          name: `📂 ${file.name}`,
+          playerId: "",
+          bpm: samples[samples.length - 1].hr,
+          connected: false,
+          zoneSeconds: zones,
+          kcal,
+          history: samples,
+        },
+      ]);
+
+      // Guardar también en Supabase fc_crudo
+      const rows = samples.map((s) => ({
+        fecha: fileDate,
+        hora: s.t,
+        jugador_id: null,
+        jugador_nombre: file.name,
+        dispositivo: file.name,
+        fc: s.hr,
+        zona: getZoneIndexForHr(s.hr, thresholds) + 1,
+        tarea: taskNameInput.trim() || "Post-entreno",
+      }));
+      for (let i = 0; i < rows.length; i += 500) {
+        await supabase.from("fc_crudo").insert(rows.slice(i, i + 500));
+      }
+    } catch (err: any) {
+      setBleError(`Error al importar archivo: ${err?.message || "formato no compatible"}`);
+    }
+  };
   const [wellnessSubView, setWellnessSubView] = useState<"respuestas" | "equipo">("respuestas");
   const [isDirectEditing, setIsDirectEditing] = useState<boolean>(false);
   const [manualWellness, setManualWellness] = useState<Record<string, { suenoHoras?: string; calidadSueno?: string; fatiga?: string; doms?: string; comentario?: string }>>({});
@@ -2563,6 +2684,29 @@ function CargasContent() {
                           </button>
                         </div>
                       )}
+                      <input
+                        ref={hrFileInputRef}
+                        type="file"
+                        accept=".csv,.tcx,.fit"
+                        style={{ display: "none" }}
+                        onChange={handleImportHrFile}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => hrFileInputRef.current?.click()}
+                        style={{
+                          padding: "7px 12px",
+                          borderRadius: "8px",
+                          border: "1px solid #cbd5e1",
+                          background: "#ffffff",
+                          color: "#0f172a",
+                          fontSize: "12px",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                        }}
+                      >
+                        📂 Importar FIT/TCX/CSV
+                      </button>
                       <button
                         type="button"
                         onClick={() => setBleTabletMode((v) => !v)}
