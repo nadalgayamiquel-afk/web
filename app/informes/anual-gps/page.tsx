@@ -911,7 +911,9 @@ function InformeMesocicloContent() {
       const isMd = Boolean(ses && (String(ses.md || "").toUpperCase() === "MD" || String(ses.rival || "").trim()));
       if (!isMd) return;
       const t = String(r.tarea || "").trim();
-      if (t) set.add(t);
+      const tLow = t.toLowerCase();
+      if (!t || tLow === "total" || tLow === "session" || tLow === "sesión" || tLow === "full") return;
+      set.add(t);
     });
     return Array.from(set).sort();
   }, [teamGpsRecords, sesionesByFecha]);
