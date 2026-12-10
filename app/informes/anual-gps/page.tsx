@@ -904,19 +904,27 @@ function InformeMesocicloContent() {
   };
 
   // Helper para calcular valores de jugador en un microciclo
+  const availableMdTareas = useMemo(() => {
+    const set = new Set<string>();
+    (teamGpsRecords || []).forEach((r) => {
+      const ses = sesionesByFecha[r.fecha];
+      const isMd = Boolean(ses && (String(ses.md || "").toUpperCase() === "MD" || String(ses.rival || "").trim()));
+      if (!isMd) return;
+      const t = String(r.tarea || "").trim();
+      if (t) set.add(t);
+    });
+    return Array.from(set).sort();
+  }, [teamGpsRecords, sesionesByFecha]);
+
   const matchesPeriodFilter = (r: any): boolean => {
     if (anualMdFilter !== "MD") return true;
-    const t = String(r.tarea || r.drill || r.periodo || "").toLowerCase();
-    if (anualExcludeWarmup && (t.includes("calent") || t.includes("warm") || t.includes("carrera") || t.includes("run"))) {
+    const t = String(r.tarea || "").trim();
+    const tLow = t.toLowerCase();
+    if (anualExcludeWarmup && (tLow.includes("calent") || tLow.includes("warm") || tLow.includes("carrera") || tLow.includes("run"))) {
       return false;
     }
     if (anualMatchPeriods.length === 0) return true;
-    return anualMatchPeriods.some((p) => {
-      if (p === "1P") return (t.includes("1") && (t.includes("parte") || t.includes("half") || t.includes("tiempo") || t.includes("1p"))) || t === "1p";
-      if (p === "2P") return (t.includes("2") && (t.includes("parte") || t.includes("half") || t.includes("tiempo") || t.includes("2p"))) || t === "2p";
-      if (p === "PRORROGA") return t.includes("prorr") || t.includes("prórr") || t.includes("extra");
-      return false;
-    });
+    return anualMatchPeriods.includes(t);
   };
 
   const getPlayerValInMicrocycle = (playerId: string, mc: CustomMicrocycleDef, metricKey: string): number => {
@@ -1722,20 +1730,16 @@ function InformeMesocicloContent() {
               </select>
             )}
             {anualGroupMode === "dias" && anualMdFilter === "MD" && (
-              <div style={{ display: "inline-flex", alignItems: "center", gap: "4px", marginLeft: "4px" }}>
-                {[
-                  { id: "1P", label: "1P" },
-                  { id: "2P", label: "2P" },
-                  { id: "PRORROGA", label: "Prórroga" },
-                ].map((opt) => {
-                  const active = anualMatchPeriods.includes(opt.id);
+              <div style={{ display: "inline-flex", alignItems: "center", gap: "4px", marginLeft: "4px", flexWrap: "wrap" }}>
+                {availableMdTareas.map((tareaName) => {
+                  const active = anualMatchPeriods.includes(tareaName);
                   return (
                     <button
-                      key={opt.id}
+                      key={tareaName}
                       type="button"
                       onClick={() =>
                         setAnualMatchPeriods((prev) =>
-                          prev.includes(opt.id) ? prev.filter((x) => x !== opt.id) : [...prev, opt.id]
+                          prev.includes(tareaName) ? prev.filter((x) => x !== tareaName) : [...prev, tareaName]
                         )
                       }
                       style={{
@@ -1749,7 +1753,7 @@ function InformeMesocicloContent() {
                         cursor: "pointer",
                       }}
                     >
-                      {opt.label}
+                      {tareaName}
                     </button>
                   );
                 })}
