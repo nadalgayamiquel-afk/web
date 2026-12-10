@@ -2327,6 +2327,18 @@ function InformeMesocicloContent() {
               </div>
             </div>
 
+            {/* LEYENDA VISIBLE EN PDF Y PANTALLA - GRÁFICO 1 */}
+            <div style={{ display: "flex", alignItems: "center", gap: "14px", fontSize: "11px", fontWeight: 700, color: "#334155", marginBottom: "4px", paddingLeft: "4px" }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                <span style={{ width: "9px", height: "9px", borderRadius: "50%", background: "#0284c7", display: "inline-block" }} />
+                {getMetricLabel(chart1LeftMetric)}
+              </span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                <span style={{ width: "9px", height: "9px", borderRadius: "50%", background: "#dc2626", display: "inline-block" }} />
+                {getMetricLabel(chart1RightMetric)}
+              </span>
+            </div>
+
             {/* ESCUDOS DE RIVALES EN LOS DÍAS DE PARTIDO (MODO DÍAS) */}
             {anualGroupMode === "dias" && chart1Data.some((d: any) => d.rivalEscudo || d.rivalName) && (
               <div style={{ display: "flex", alignItems: "center", paddingLeft: "44px", paddingRight: "44px", marginBottom: "4px", height: "22px" }}>
@@ -2844,6 +2856,31 @@ function InformeMesocicloContent() {
                 )}
               </div>
             </div>
+
+            {/* LEYENDA VISIBLE EN PDF Y PANTALLA - GRÁFICO 2 */}
+            <div style={{ display: "flex", alignItems: "center", gap: "14px", fontSize: "11px", fontWeight: 700, color: "#334155", marginBottom: "4px", paddingLeft: "4px" }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                <span style={{ width: "9px", height: "9px", borderRadius: "50%", background: "#0284c7", display: "inline-block" }} />
+                {getMetricLabel(chart2LeftMetric)}
+              </span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                <span style={{ width: "9px", height: "9px", borderRadius: "50%", background: "#dc2626", display: "inline-block" }} />
+                {getMetricLabel(chart2RightMetric)}
+              </span>
+            </div>
+
+            {/* ESCUDOS DE RIVALES EN LOS DÍAS DE PARTIDO (MODO DÍAS) - GRÁFICO 2 */}
+            {anualGroupMode === "dias" && chart2Data.some((d: any) => d.rivalEscudo || d.rivalName) && (
+              <div style={{ display: "flex", alignItems: "center", paddingLeft: "44px", paddingRight: "44px", marginBottom: "4px", height: "22px" }}>
+                {chart2Data.map((d: any) => (
+                  <div key={`esc2_${d.id}`} style={{ flex: 1, display: "flex", justifyContent: "center", alignItems: "center", minWidth: 0 }}>
+                    {d.rivalEscudo ? (
+                      <img src={d.rivalEscudo} alt={d.rivalName} title={`${d.dateLabel} · vs ${d.rivalName}`} style={{ width: "18px", height: "18px", objectFit: "contain" }} />
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Render Recharts ComposedChart Gráfico 2 */}
             <div className="team-chart-screen-plot" style={{ width: "100%", height: 260 }}>
