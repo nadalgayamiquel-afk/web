@@ -2760,17 +2760,39 @@ function CargasContent() {
                   const pName = (playerObj?.apodo || playerObj?.nombre || dev.name).toUpperCase();
                   const thresholds = getPlayerZoneThresholds(dev.playerId);
                   const hist = dev.history || [];
-                  const maxHr = Math.max(190, ...hist.map((h) => h.hr));
+                  const maxHr = Math.max(190, thresholds[3] + 15, ...hist.map((h) => h.hr));
                   const minHr = Math.min(60, ...hist.map((h) => h.hr));
                   const svgW = 540;
-                  const svgH = 180;
+                  const svgH = 210;
+                  const padL = 38;
+                  const padR = 16;
+                  const padT = 12;
+                  const padB = 26;
+                  const plotW = svgW - padL - padR;
+                  const plotH = svgH - padT - padB;
+                  const toY = (hr: number) =>
+                    padT + plotH - ((hr - minHr) / Math.max(1, maxHr - minHr)) * plotH;
                   const pts = hist
                     .map((h, i) => {
-                      const x = hist.length <= 1 ? svgW / 2 : (i / (hist.length - 1)) * (svgW - 40) + 20;
-                      const y = svgH - 20 - ((h.hr - minHr) / Math.max(1, maxHr - minHr)) * (svgH - 40);
+                      const x = hist.length <= 1 ? padL + plotW / 2 : padL + (i / (hist.length - 1)) * plotW;
+                      const y = toY(h.hr);
                       return `${x},${y}`;
                     })
                     .join(" ");
+                  const zoneBands = [
+                    { label: "Z1", lo: minHr, hi: thresholds[0], fill: "#dbeafe", text: "#1e40af" },
+                    { label: "Z2", lo: thresholds[0], hi: thresholds[1], fill: "#dcfce7", text: "#166534" },
+                    { label: "Z3", lo: thresholds[1], hi: thresholds[2], fill: "#fef9c3", text: "#854d0e" },
+                    { label: "Z4", lo: thresholds[2], hi: thresholds[3], fill: "#ffedd5", text: "#9a3412" },
+                    { label: "Z5", lo: thresholds[3], hi: maxHr, fill: "#fee2e2", text: "#991b1b" },
+                  ];
+                  const yTicks = Array.from(new Set([minHr, thresholds[0], thresholds[1], thresholds[2], thresholds[3], maxHr])).sort((a, b) => a - b);
+                  const xTickIndices =
+                    hist.length <= 1
+                      ? [0]
+                      : hist.length === 2
+                      ? [0, 1]
+                      : [0, Math.floor((hist.length - 1) / 2), hist.length - 1];
 
                   return (
                     <div
@@ -2792,6 +2814,47 @@ function CargasContent() {
                             </div>
                           ) : (
                             <svg width="100%" viewBox={`0 0 ${svgW} ${svgH}`} style={{ display: "block" }}>
+                              {zoneBands.map((z) => {
+                                const yTop = toY(Math.min(maxHr, z.hi));
+                                const yBot = toY(Math.max(minHr, z.lo));
+                                const h = Math.max(0, yBot - yTop);
+                                if (h <= 0) return null;
+                                return (
+                                  <g key={z.label}>
+                                    <rect x={padL} y={yTop} width={plotW} height={h} fill={z.fill} opacity={0.55} />
+                                    {h >= 12 && (
+                                      <text x={padL + plotW - 6} y={yTop + h / 2 + 3} textAnchor="end" fontSize="9" fontWeight="700" fill={z.text} opacity={0.85}>
+                                        {z.label}
+                                      </text>
+                                    )}
+                                  </g>
+                                );
+                              })}
+                              {yTicks.map((val) => {
+                                const y = toY(val);
+                                return (
+                                  <g key={val}>
+                                    <line x1={padL} y1={y} x2={padL + plotW} y2={y} stroke="#94a3b8" strokeWidth="0.6" strokeDasharray="3,3" opacity={0.6} />
+                                    <text x={padL - 5} y={y + 3} textAnchor="end" fontSize="9" fontWeight="600" fill="#475569">
+                                      {val}
+                                    </text>
+                                  </g>
+                                );
+                              })}
+                              <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="#cbd5e1" strokeWidth="1" />
+                              <line x1={padL} y1={padT + plotH} x2={padL + plotW} y2={padT + plotH} stroke="#cbd5e1" strokeWidth="1" />
+                              {xTickIndices.map((idx) => {
+                                const x = hist.length <= 1 ? padL + plotW / 2 : padL + (idx / (hist.length - 1)) * plotW;
+                                const anchor = idx === 0 && hist.length > 1 ? "start" : idx === hist.length - 1 && hist.length > 1 ? "end" : "middle";
+                                return (
+                                  <g key={idx}>
+                                    <line x1={x} y1={padT + plotH} x2={x} y2={padT + plotH + 4} stroke="#94a3b8" strokeWidth="1" />
+                                    <text x={x} y={padT + plotH + 15} textAnchor={anchor} fontSize="9" fontWeight="600" fill="#475569">
+                                      {hist[idx]?.t}
+                                    </text>
+                                  </g>
+                                );
+                              })}
                               <polyline fill="none" stroke="#dc2626" strokeWidth="2.5" points={pts} />
                             </svg>
                           )}
