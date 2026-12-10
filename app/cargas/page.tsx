@@ -2917,6 +2917,32 @@ function CargasContent() {
                                   </g>
                                 );
                               })}
+                              {bleTaskSplits.map((sp, sIdx) => {
+                                const startStr = sIdx === 0 ? hist[0]?.t : bleTaskSplits[sIdx - 1].splitAt;
+                                const rawStart = sIdx === 0 ? 0 : hist.findIndex((h) => h.t >= startStr);
+                                const startIdx = rawStart === -1 ? 0 : rawStart;
+                                let endIdx = -1;
+                                for (let k = hist.length - 1; k >= 0; k--) {
+                                  if (hist[k].t <= sp.splitAt) {
+                                    endIdx = k;
+                                    break;
+                                  }
+                                }
+                                if (endIdx < startIdx) return null;
+                                const x1 = hist.length <= 1 ? padL : padL + (startIdx / (hist.length - 1)) * plotW;
+                                const x2 = hist.length <= 1 ? padL + plotW : padL + (endIdx / (hist.length - 1)) * plotW;
+                                const w = Math.max(2, x2 - x1);
+                                return (
+                                  <g key={sp.id}>
+                                    <rect x={x1} y={padT} width={w} height={plotH} fill="#0f172a" opacity={0.1} />
+                                    <line x1={x1} y1={padT} x2={x1} y2={padT + plotH} stroke="#334155" strokeWidth="1.2" strokeDasharray="3,2" />
+                                    <line x1={x2} y1={padT} x2={x2} y2={padT + plotH} stroke="#334155" strokeWidth="1.2" strokeDasharray="3,2" />
+                                    <text x={x1 + w / 2} y={padT + 11} textAnchor="middle" fontSize="9" fontWeight="800" fill="#0f172a">
+                                      {sp.name}
+                                    </text>
+                                  </g>
+                                );
+                              })}
                               <polyline fill="none" stroke="#dc2626" strokeWidth="2.5" points={pts} />
                             </svg>
                           )}
