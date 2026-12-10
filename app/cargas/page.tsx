@@ -436,6 +436,26 @@ function CargasContent() {
     bleDevicesRef.current = bleDevices;
   }, [bleDevices]);
 
+  const activeBleRetryTimersRef = useRef<Record<string, ReturnType<typeof setInterval>>>({});
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const today = new Date().toISOString().slice(0, 10);
+    try {
+      const payload = {
+        date: today,
+        splits: bleTaskSplits,
+        devices: bleDevices.map((d) => ({
+          id: d.id,
+          zoneSeconds: d.zoneSeconds,
+          kcal: d.kcal,
+          history: d.history,
+        })),
+      };
+      localStorage.setItem("ble_live_session_v1", JSON.stringify(payload));
+    } catch {}
+  }, [bleDevices, bleTaskSplits]);
+
   const bleCrudoBufferRef = useRef<Array<{
     fecha: string;
     hora: string;
@@ -571,17 +591,20 @@ function CargasContent() {
 
       device.addEventListener("gattserverdisconnected", () => {
         setBleDevices((prev) => prev.map((d) => (d.id === devId ? { ...d, connected: false, bpm: null } : d)));
-        const retryTimer = setInterval(async () => {
+        if (activeBleRetryTimersRef.current[devId]) return;
+        activeBleRetryTimersRef.current[devId] = setInterval(async () => {
           const stillActive = bleDevicesRef.current.find((d) => d.id === devId);
           if (!stillActive || stillActive.connected) {
-            clearInterval(retryTimer);
+            clearInterval(activeBleRetryTimersRef.current[devId]);
+            delete activeBleRetryTimersRef.current[devId];
             return;
           }
           try {
             await subscribeBleDevice(device, devId);
-            clearInterval(retryTimer);
+            clearInterval(activeBleRetryTimersRef.current[devId]);
+            delete activeBleRetryTimersRef.current[devId];
           } catch {}
-        }, 3000);
+        }, 1500);
       });
 
       await subscribeBleDevice(device, devId);
