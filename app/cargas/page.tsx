@@ -508,7 +508,7 @@ function CargasContent() {
           const nextZones: [number, number, number, number, number] = [...d.zoneSeconds] as any;
           nextZones[zIdx] += 1;
           const nextHist = [...d.history, { t: nowStr, hr }];
-          const matchedPlayer = jugadoresList.find((j) => j.id === d.playerId);
+          const matchedPlayer = jugadores.find((j) => j.id === d.playerId);
           bleCrudoBufferRef.current.push({
             fecha: new Date().toISOString().slice(0, 10),
             hora: nowStr,
