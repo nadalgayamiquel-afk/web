@@ -655,6 +655,7 @@ function InformeMesocicloContent() {
   });
   const [anualGroupMode, setAnualGroupMode] = useState<"microciclos" | "dias">("dias");
   const [anualMdFilter, setAnualMdFilter] = useState<string>("ALL");
+  const [anualMatchPeriodFilter, setAnualMatchPeriodFilter] = useState<"ALL" | "SOLO_PARTIDO" | "1P" | "2P" | "PRORROGA">("ALL");
   const [zoomStartIdx, setZoomStartIdx] = useState<number>(0);
   const [zoomEndIdx, setZoomEndIdx] = useState<number>(0);
   const [sesionesByFecha, setSesionesByFecha] = useState<Record<string, { md?: string; rival?: string }>>({});
@@ -902,6 +903,23 @@ function InformeMesocicloContent() {
   };
 
   // Helper para calcular valores de jugador en un microciclo
+  const matchesPeriodFilter = (r: any): boolean => {
+    if (anualMdFilter !== "MD" || anualMatchPeriodFilter === "ALL") return true;
+    const t = String(r.tarea || r.drill || r.periodo || "").toLowerCase();
+    if (t.includes("calent") || t.includes("warm") || t.includes("carrera") || t.includes("run")) return false;
+    if (anualMatchPeriodFilter === "SOLO_PARTIDO") return true;
+    if (anualMatchPeriodFilter === "1P") {
+      return (t.includes("1") && (t.includes("parte") || t.includes("half") || t.includes("tiempo") || t.includes("1p"))) || t === "1p";
+    }
+    if (anualMatchPeriodFilter === "2P") {
+      return (t.includes("2") && (t.includes("parte") || t.includes("half") || t.includes("tiempo") || t.includes("2p"))) || t === "2p";
+    }
+    if (anualMatchPeriodFilter === "PRORROGA") {
+      return t.includes("prorr") || t.includes("prórr") || t.includes("extra");
+    }
+    return true;
+  };
+
   const getPlayerValInMicrocycle = (playerId: string, mc: CustomMicrocycleDef, metricKey: string): number => {
     const isPeak =
       metricKey.toLowerCase().includes("speed") ||
@@ -913,6 +931,7 @@ function InformeMesocicloContent() {
       if (r.jugador_id !== playerId) return false;
       if (r.fecha < mc.start || r.fecha > mc.end) return false;
       if (gpsFilter === "REAL" && isRecordSimulado(r)) return false;
+      if (!matchesPeriodFilter(r)) return false;
       return true;
     });
 
@@ -942,6 +961,7 @@ function InformeMesocicloContent() {
     const records = (teamGpsRecords || []).filter((r) => {
       if (r.fecha < mc.start || r.fecha > mc.end) return false;
       if (gpsFilter === "REAL" && isRecordSimulado(r)) return false;
+      if (!matchesPeriodFilter(r)) return false;
       return true;
     });
 
@@ -1692,6 +1712,28 @@ function InformeMesocicloContent() {
                 <option value="-1">-1 MD</option>
                 <option value="+1">+1 MD</option>
                 <option value="+2">+2 MD</option>
+              </select>
+            )}
+            {anualGroupMode === "dias" && anualMdFilter === "MD" && (
+              <select
+                value={anualMatchPeriodFilter}
+                onChange={(e) => setAnualMatchPeriodFilter(e.target.value as any)}
+                style={{
+                  fontSize: "11px",
+                  fontWeight: 800,
+                  padding: "4px 8px",
+                  borderRadius: "6px",
+                  border: "1px solid #cbd5e1",
+                  background: anualMatchPeriodFilter === "ALL" ? "#ffffff" : "#fef2f2",
+                  color: anualMatchPeriodFilter === "ALL" ? "#334155" : "#991b1b",
+                  cursor: "pointer",
+                }}
+              >
+                <option value="ALL">Todo el día MD</option>
+                <option value="SOLO_PARTIDO">Solo Partido (sin calent./carreras)</option>
+                <option value="1P">1ª Parte</option>
+                <option value="2P">2ª Parte</option>
+                <option value="PRORROGA">Prórroga</option>
               </select>
             )}
           </div>
