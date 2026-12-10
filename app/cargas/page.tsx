@@ -2644,6 +2644,21 @@ function CargasContent() {
                               minHeight: "150px",
                             }}
                           >
+                            {playerObj?.foto_url && (
+                              <img
+                                src={playerObj.foto_url}
+                                alt={pName}
+                                style={{
+                                  width: "48px",
+                                  height: "48px",
+                                  borderRadius: "50%",
+                                  objectFit: "cover",
+                                  objectPosition: "top",
+                                  border: `2px solid ${zc.border}`,
+                                  background: "#ffffff",
+                                }}
+                              />
+                            )}
                             <div style={{ fontSize: "15px", fontWeight: 900, color: zc.text, textAlign: "center" }}>{pName}</div>
                             <div style={{ fontSize: "40px", fontWeight: 900, color: zc.text, lineHeight: 1 }}>{dev.bpm ? `${dev.bpm}` : "--"}</div>
                             <div style={{ fontSize: "12px", fontWeight: 900, color: zc.text, opacity: 0.85 }}>{zc.label} · ppm</div>
