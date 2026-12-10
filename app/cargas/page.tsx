@@ -438,6 +438,38 @@ function CargasContent() {
 
   const activeBleRetryTimersRef = useRef<Record<string, ReturnType<typeof setInterval>>>({});
 
+  // Mantener la pantalla despierta (Wake Lock) mientras haya dispositivos BLE conectados o sesión activa
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
+    const shouldLock = isRecordingSession || bleDevices.some((d) => d.connected);
+    if (!shouldLock) return;
+
+    let wakeLock: any = null;
+    let cancelled = false;
+
+    const requestLock = async () => {
+      try {
+        if (!cancelled && document.visibilityState === "visible") {
+          wakeLock = await (navigator as any).wakeLock.request("screen");
+        }
+      } catch {}
+    };
+
+    requestLock();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") requestLock();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisibility);
+      try {
+        wakeLock?.release?.();
+      } catch {}
+    };
+  }, [isRecordingSession, bleDevices]);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const today = new Date().toISOString().slice(0, 10);
