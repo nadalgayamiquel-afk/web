@@ -905,17 +905,18 @@ function InformeMesocicloContent() {
 
   // Helper para calcular valores de jugador en un microciclo
   const availableMdTareas = useMemo(() => {
-    const set = new Set<string>();
+    const mdSet = new Set<string>();
+    const allSet = new Set<string>();
     (teamGpsRecords || []).forEach((r) => {
-      const ses = sesionesByFecha[r.fecha];
-      const isMd = Boolean(ses && (String(ses.md || "").toUpperCase() === "MD" || String(ses.rival || "").trim()));
-      if (!isMd) return;
       const t = String(r.tarea || "").trim();
       const tLow = t.toLowerCase();
       if (!t || tLow === "total" || tLow === "session" || tLow === "sesión" || tLow === "full") return;
-      set.add(t);
+      allSet.add(t);
+      const ses = sesionesByFecha[r.fecha];
+      const isMd = Boolean(ses && (String(ses.md || "").toUpperCase() === "MD" || String(ses.rival || "").trim()));
+      if (isMd) mdSet.add(t);
     });
-    return Array.from(set).sort();
+    return Array.from(mdSet.size > 0 ? mdSet : allSet).sort();
   }, [teamGpsRecords, sesionesByFecha]);
 
   const matchesPeriodFilter = (r: any): boolean => {
@@ -1725,7 +1726,7 @@ function InformeMesocicloContent() {
                 <option value="+2">+2 MD</option>
               </select>
             )}
-            {anualGroupMode === "dias" && anualMdFilter === "MD" && availableMdTareas.length > 0 && (
+            {anualGroupMode === "dias" && anualMdFilter === "MD" && (
               <div style={{ position: "relative", display: "inline-block" }}>
                 <button
                   type="button"
