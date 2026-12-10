@@ -2373,11 +2373,11 @@ function InformeMesocicloContent() {
             <div style={{ display: "flex", alignItems: "center", gap: "14px", fontSize: "11px", fontWeight: 700, color: "#334155", marginBottom: "4px", paddingLeft: "4px" }}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
                 <span style={{ width: "9px", height: "9px", borderRadius: "50%", background: "#0284c7", display: "inline-block" }} />
-                {getMetricLabel(chart1LeftMetric)}
+                {chart1LeftMetric}
               </span>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
                 <span style={{ width: "9px", height: "9px", borderRadius: "50%", background: "#dc2626", display: "inline-block" }} />
-                {getMetricLabel(chart1RightMetric)}
+                {chart1RightMetric}
               </span>
             </div>
 
@@ -2903,11 +2903,11 @@ function InformeMesocicloContent() {
             <div style={{ display: "flex", alignItems: "center", gap: "14px", fontSize: "11px", fontWeight: 700, color: "#334155", marginBottom: "4px", paddingLeft: "4px" }}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
                 <span style={{ width: "9px", height: "9px", borderRadius: "50%", background: "#0284c7", display: "inline-block" }} />
-                {getMetricLabel(chart2LeftMetric)}
+                {chart2LeftMetric}
               </span>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
                 <span style={{ width: "9px", height: "9px", borderRadius: "50%", background: "#dc2626", display: "inline-block" }} />
-                {getMetricLabel(chart2RightMetric)}
+                {chart2RightMetric}
               </span>
             </div>
 
