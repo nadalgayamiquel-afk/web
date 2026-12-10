@@ -386,18 +386,33 @@ function CargasContent() {
   type BleDeviceEntry = {
     id: string;
     name: string;
-    brand: "WHOOP" | "Amazfit";
     playerId: string;
     bpm: number | null;
     connected: boolean;
     zoneSeconds: [number, number, number, number, number];
     kcal: number;
+    history: Array<{ t: string; hr: number }>;
     deviceRef?: any;
   };
   const [bleDevices, setBleDevices] = useState<BleDeviceEntry[]>([]);
   const [bleError, setBleError] = useState<string | null>(null);
   const [showHybridAndKcal, setShowHybridAndKcal] = useState<boolean>(false);
   const [editingBlePlayerId, setEditingBlePlayerId] = useState<string | null>(null);
+  const [bleTabletMode, setBleTabletMode] = useState<boolean>(false);
+  const [selectedBleDetailId, setSelectedBleDetailId] = useState<string | null>(null);
+  const [playerHrZonesMap, setPlayerHrZonesMap] = useState<Record<string, [number, number, number, number]>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const raw = localStorage.getItem("player_hr_zones_v1");
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+  const playerHrZonesRef = useRef(playerHrZonesMap);
+  useEffect(() => {
+    playerHrZonesRef.current = playerHrZonesMap;
+  }, [playerHrZonesMap]);
   const [blePlayerMap, setBlePlayerMap] = useState<Record<string, string>>(() => {
     if (typeof window === "undefined") return {};
     try {
@@ -412,6 +427,18 @@ function CargasContent() {
     bleDevicesRef.current = bleDevices;
   }, [bleDevices]);
 
+  const getPlayerZoneThresholds = (playerId: string): [number, number, number, number] => {
+    return (playerId && playerHrZonesRef.current[playerId]) || [115, 134, 153, 172];
+  };
+
+  const getZoneIndexForHr = (hr: number, thresholds: [number, number, number, number]): number => {
+    if (hr >= thresholds[3]) return 4;
+    if (hr >= thresholds[2]) return 3;
+    if (hr >= thresholds[1]) return 2;
+    if (hr >= thresholds[0]) return 1;
+    return 0;
+  };
+
   const subscribeBleDevice = async (device: any, devId: string) => {
     const server = await device.gatt.connect();
     const service = await server.getPrimaryService("heart_rate");
@@ -421,14 +448,17 @@ function CargasContent() {
       if (!val || val.byteLength < 2) return;
       const flags = val.getUint8(0);
       const hr = (flags & 0x01) !== 0 && val.byteLength >= 3 ? val.getUint16(1, true) : val.getUint8(1);
-      const zIdx = hr > 171 ? 4 : hr >= 153 ? 3 : hr >= 134 ? 2 : hr >= 115 ? 1 : 0;
+      const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
       const kcalPerSec = Math.max(0, (hr * 0.65 - 40) / 60 / 60);
       setBleDevices((prev) =>
         prev.map((d) => {
           if (d.id !== devId) return d;
+          const thresholds = getPlayerZoneThresholds(d.playerId);
+          const zIdx = getZoneIndexForHr(hr, thresholds);
           const nextZones: [number, number, number, number, number] = [...d.zoneSeconds] as any;
           nextZones[zIdx] += 1;
-          return { ...d, bpm: hr, connected: true, zoneSeconds: nextZones, kcal: d.kcal + kcalPerSec };
+          const nextHist = [...d.history.slice(-119), { t: nowStr, hr }];
+          return { ...d, bpm: hr, connected: true, zoneSeconds: nextZones, kcal: d.kcal + kcalPerSec, history: nextHist };
         })
       );
     };
@@ -436,7 +466,7 @@ function CargasContent() {
     setBleDevices((prev) => prev.map((d) => (d.id === devId ? { ...d, connected: true } : d)));
   };
 
-  const connectBleHeartRate = async (brand: "WHOOP" | "Amazfit") => {
+  const connectBleHeartRate = async () => {
     setBleError(null);
     if (typeof navigator === "undefined" || !(navigator as any).bluetooth) {
       setBleError("Web Bluetooth no está disponible en este navegador. Usa Google Chrome o Edge (en Mac, Windows o Android).");
@@ -446,7 +476,7 @@ function CargasContent() {
       const device = await (navigator as any).bluetooth.requestDevice({
         filters: [{ services: ["heart_rate"] }],
       });
-      const devId = device.id || `${brand}_${device.name || Date.now()}`;
+      const devId = device.id || `BLE_${device.name || Date.now()}`;
       const savedPlayerId = blePlayerMap[devId] || (device.name ? blePlayerMap[device.name] : "") || "";
       const existing = bleDevicesRef.current.find((d) => d.id === devId);
       if (!existing) {
@@ -454,13 +484,13 @@ function CargasContent() {
           ...prev,
           {
             id: devId,
-            name: device.name || brand,
-            brand,
+            name: device.name || "Pulsera FC",
             playerId: savedPlayerId,
             bpm: null,
             connected: true,
             zoneSeconds: [0, 0, 0, 0, 0],
             kcal: 0,
+            history: [],
             deviceRef: device,
           },
         ]);
@@ -484,7 +514,7 @@ function CargasContent() {
       await subscribeBleDevice(device, devId);
     } catch (err: any) {
       if (err?.name !== "NotFoundError") {
-        setBleError(err?.message || `No se pudo conectar con ${brand}. Asegúrate de tener activado "Broadcast Heart Rate".`);
+        setBleError(err?.message || `No se pudo conectar con el dispositivo. Asegúrate de tener activado "Broadcast Heart Rate".`);
       }
     }
   };
@@ -2376,17 +2406,26 @@ function CargasContent() {
                     <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
                       <button
                         type="button"
-                        onClick={() => connectBleHeartRate("WHOOP")}
-                        style={{ padding: "7px 12px", borderRadius: "8px", border: "none", background: "#0f172a", color: "#ffffff", fontSize: "12px", fontWeight: 800, cursor: "pointer" }}
+                        onClick={() => connectBleHeartRate()}
+                        style={{ padding: "7px 14px", borderRadius: "8px", border: "none", background: "#0f172a", color: "#ffffff", fontSize: "12px", fontWeight: 800, cursor: "pointer" }}
                       >
-                        📡 + WHOOP
+                        ➕ Añadir Dispositivo
                       </button>
                       <button
                         type="button"
-                        onClick={() => connectBleHeartRate("Amazfit")}
-                        style={{ padding: "7px 12px", borderRadius: "8px", border: "none", background: "#0284c7", color: "#ffffff", fontSize: "12px", fontWeight: 800, cursor: "pointer" }}
+                        onClick={() => setBleTabletMode((v) => !v)}
+                        style={{
+                          padding: "7px 12px",
+                          borderRadius: "8px",
+                          border: "1px solid #cbd5e1",
+                          background: bleTabletMode ? "#1e3a8a" : "#ffffff",
+                          color: bleTabletMode ? "#ffffff" : "#0f172a",
+                          fontSize: "12px",
+                          fontWeight: 800,
+                          cursor: "pointer",
+                        }}
                       >
-                        ⌚ + Amazfit
+                        📱 {bleTabletMode ? "Salir Visión Tablet" : "Visión Tablet"}
                       </button>
                       <button
                         type="button"
@@ -2429,10 +2468,24 @@ function CargasContent() {
                               10
                           ) / 10;
                         return (
-                          <div key={dev.id} style={{ background: "#f8fafc", padding: "12px", borderRadius: "10px", border: "1px solid #cbd5e1", display: "flex", flexDirection: "column", gap: "6px" }}>
+                          <div
+                            key={dev.id}
+                            onClick={() => setSelectedBleDetailId(dev.id)}
+                            style={{
+                              background: "#f8fafc",
+                              padding: "12px",
+                              borderRadius: "10px",
+                              border: "1px solid #cbd5e1",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: "6px",
+                              cursor: "pointer",
+                            }}
+                            title="Clic para ver el crudo en directo y configurar zonas"
+                          >
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                               <span style={{ fontSize: "12px", fontWeight: 800, color: "#0f172a" }}>
-                                {dev.brand === "WHOOP" ? "📡" : "⌚"} {dev.name}
+                                📡 {dev.name}
                               </span>
                               <span style={{ fontSize: "10px", fontWeight: 800, color: dev.connected ? "#15803d" : "#b45309" }}>
                                 {dev.connected ? "● Conectado" : "↻ Reconectando..."}
@@ -2545,6 +2598,137 @@ function CargasContent() {
                     })}
                   </div>
                 </div>
+
+                {/* VISIÓN TABLET (PANTALLA COMPLETA CON COLORES POR ZONA) */}
+                {bleTabletMode && (
+                  <div style={{ position: "fixed", inset: 0, zIndex: 9999, background: "#0f172a", padding: "20px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "16px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <h2 style={{ margin: 0, color: "#ffffff", fontSize: "18px", fontWeight: 900 }}>📱 VISIÓN TABLET · FRECUENCIA CARDÍACA EN DIRECTO</h2>
+                      <button
+                        type="button"
+                        onClick={() => setBleTabletMode(false)}
+                        style={{ padding: "8px 14px", borderRadius: "8px", border: "none", background: "#e11d48", color: "#ffffff", fontWeight: 800, cursor: "pointer" }}
+                      >
+                        ✕ Cerrar Visión Tablet
+                      </button>
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: "14px" }}>
+                      {bleDevices.map((dev) => {
+                        const playerObj = (filteredJugadores || []).find((j: any) => j.id === dev.playerId);
+                        const pName = (playerObj?.apodo || playerObj?.nombre || dev.name).toUpperCase();
+                        const thresholds = getPlayerZoneThresholds(dev.playerId);
+                        const zIdx = dev.bpm ? getZoneIndexForHr(dev.bpm, thresholds) : -1;
+                        const zoneColors = [
+                          { bg: "#dbeafe", border: "#3b82f6", text: "#1e3a8a", label: "ZONA 1" },
+                          { bg: "#dcfce7", border: "#22c55e", text: "#14532d", label: "ZONA 2" },
+                          { bg: "#fef9c3", border: "#eab308", text: "#713f12", label: "ZONA 3" },
+                          { bg: "#ffedd5", border: "#f97316", text: "#7c2d12", label: "ZONA 4" },
+                          { bg: "#fee2e2", border: "#ef4444", text: "#7f1d1d", label: "ZONA 5" },
+                        ];
+                        const zc = zIdx >= 0 ? zoneColors[zIdx] : { bg: "#1e293b", border: "#475569", text: "#cbd5e1", label: "SIN SEÑAL" };
+                        return (
+                          <div
+                            key={`tab_${dev.id}`}
+                            onClick={() => setSelectedBleDetailId(dev.id)}
+                            style={{
+                              background: zc.bg,
+                              border: `3px solid ${zc.border}`,
+                              borderRadius: "16px",
+                              padding: "18px",
+                              display: "flex",
+                              flexDirection: "column",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              gap: "6px",
+                              cursor: "pointer",
+                              minHeight: "150px",
+                            }}
+                          >
+                            <div style={{ fontSize: "15px", fontWeight: 900, color: zc.text, textAlign: "center" }}>{pName}</div>
+                            <div style={{ fontSize: "40px", fontWeight: 900, color: zc.text, lineHeight: 1 }}>{dev.bpm ? `${dev.bpm}` : "--"}</div>
+                            <div style={{ fontSize: "12px", fontWeight: 900, color: zc.text, opacity: 0.85 }}>{zc.label} · ppm</div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* MODAL CRUDO DE PULSACIONES + CONFIGURACIÓN DE ZONAS POR JUGADOR */}
+                {selectedBleDetailId && (() => {
+                  const dev = bleDevices.find((d) => d.id === selectedBleDetailId);
+                  if (!dev) return null;
+                  const playerObj = (filteredJugadores || []).find((j: any) => j.id === dev.playerId);
+                  const pName = (playerObj?.apodo || playerObj?.nombre || dev.name).toUpperCase();
+                  const thresholds = getPlayerZoneThresholds(dev.playerId);
+                  const hist = dev.history || [];
+                  const maxHr = Math.max(190, ...hist.map((h) => h.hr));
+                  const minHr = Math.min(60, ...hist.map((h) => h.hr));
+                  const svgW = 540;
+                  const svgH = 180;
+                  const pts = hist
+                    .map((h, i) => {
+                      const x = hist.length <= 1 ? svgW / 2 : (i / (hist.length - 1)) * (svgW - 40) + 20;
+                      const y = svgH - 20 - ((h.hr - minHr) / Math.max(1, maxHr - minHr)) * (svgH - 40);
+                      return `${x},${y}`;
+                    })
+                    .join(" ");
+
+                  return (
+                    <div
+                      style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(15, 23, 42, 0.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: "16px" }}
+                      onClick={() => setSelectedBleDetailId(null)}
+                    >
+                      <div
+                        style={{ background: "#ffffff", borderRadius: "14px", padding: "20px", width: "100%", maxWidth: "600px", boxShadow: "0 20px 40px rgba(0,0,0,0.3)" }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+                          <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 900, color: "#0f172a" }}>📈 Crudo FC en Directo · {pName}</h3>
+                          <button type="button" onClick={() => setSelectedBleDetailId(null)} style={{ border: "none", background: "transparent", fontSize: "16px", cursor: "pointer", fontWeight: 800 }}>✕</button>
+                        </div>
+                        <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "8px", marginBottom: "12px" }}>
+                          {hist.length < 2 ? (
+                            <div style={{ height: "140px", display: "flex", alignItems: "center", justifyContent: "center", color: "#64748b", fontSize: "12px", fontWeight: 700 }}>
+                              Esperando muestras de pulso... ({dev.bpm ? `${dev.bpm} ppm` : "--"})
+                            </div>
+                          ) : (
+                            <svg width="100%" viewBox={`0 0 ${svgW} ${svgH}`} style={{ display: "block" }}>
+                              <polyline fill="none" stroke="#dc2626" strokeWidth="2.5" points={pts} />
+                            </svg>
+                          )}
+                        </div>
+                        {dev.playerId && (
+                          <div style={{ borderTop: "1px solid #e2e8f0", paddingTop: "10px" }}>
+                            <div style={{ fontSize: "12px", fontWeight: 800, color: "#1e3a8a", marginBottom: "6px" }}>⚙️ Configurar Zonas de FC para {pName} (ppm mínimas)</div>
+                            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "8px", fontSize: "11px" }}>
+                              {["Zona 2", "Zona 3", "Zona 4", "Zona 5"].map((lbl, idx) => (
+                                <label key={lbl} style={{ display: "flex", flexDirection: "column", gap: "2px", fontWeight: 700, color: "#334155" }}>
+                                  {lbl} (≥)
+                                  <input
+                                    type="number"
+                                    value={thresholds[idx]}
+                                    onChange={(e) => {
+                                      const val = Number(e.target.value) || 0;
+                                      const nextT: [number, number, number, number] = [...thresholds] as any;
+                                      nextT[idx] = val;
+                                      setPlayerHrZonesMap((prev) => {
+                                        const next = { ...prev, [dev.playerId]: nextT };
+                                        try { localStorage.setItem("player_hr_zones_v1", JSON.stringify(next)); } catch {}
+                                        return next;
+                                      });
+                                    }}
+                                    style={{ padding: "5px", borderRadius: "6px", border: "1px solid #cbd5e1", fontWeight: 800 }}
+                                  />
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
               );
             })()}
