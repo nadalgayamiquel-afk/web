@@ -2634,34 +2634,35 @@ function CargasContent() {
                               background: zc.bg,
                               border: `3px solid ${zc.border}`,
                               borderRadius: "16px",
-                              padding: "18px",
+                              padding: "14px 16px",
                               display: "flex",
-                              flexDirection: "column",
+                              flexDirection: "row",
                               alignItems: "center",
-                              justifyContent: "center",
-                              gap: "6px",
+                              justifyContent: "space-between",
+                              gap: "12px",
                               cursor: "pointer",
-                              minHeight: "150px",
+                              minHeight: "120px",
                             }}
                           >
-                            {playerObj?.foto_url && (
-                              <img
-                                src={playerObj.foto_url}
-                                alt={pName}
-                                style={{
-                                  width: "48px",
-                                  height: "48px",
-                                  borderRadius: "50%",
-                                  objectFit: "cover",
-                                  objectPosition: "top",
-                                  border: `2px solid ${zc.border}`,
-                                  background: "#ffffff",
-                                }}
-                              />
-                            )}
-                            <div style={{ fontSize: "15px", fontWeight: 900, color: zc.text, textAlign: "center" }}>{pName}</div>
-                            <div style={{ fontSize: "40px", fontWeight: 900, color: zc.text, lineHeight: 1 }}>{dev.bpm ? `${dev.bpm}` : "--"}</div>
-                            <div style={{ fontSize: "12px", fontWeight: 900, color: zc.text, opacity: 0.85 }}>{zc.label} · ppm</div>
+                            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "4px", minWidth: "74px" }}>
+                              {playerObj?.foto_url && (
+                                <img
+                                  src={playerObj.foto_url}
+                                  alt={pName}
+                                  style={{
+                                    width: "58px",
+                                    height: "58px",
+                                    objectFit: "contain",
+                                    objectPosition: "bottom",
+                                  }}
+                                />
+                              )}
+                              <div style={{ fontSize: "12.5px", fontWeight: 900, color: zc.text, textAlign: "center", lineHeight: 1.1 }}>{pName}</div>
+                            </div>
+                            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", justifyContent: "center", gap: "2px", flex: 1 }}>
+                              <div style={{ fontSize: "40px", fontWeight: 900, color: zc.text, lineHeight: 1 }}>{dev.bpm ? `${dev.bpm}` : "--"}</div>
+                              <div style={{ fontSize: "11.5px", fontWeight: 900, color: zc.text, opacity: 0.85 }}>{zc.label} · ppm</div>
+                            </div>
                           </div>
                         );
                       })}
