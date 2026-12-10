@@ -397,6 +397,7 @@ function CargasContent() {
   const [bleDevices, setBleDevices] = useState<BleDeviceEntry[]>([]);
   const [bleError, setBleError] = useState<string | null>(null);
   const [showHybridAndKcal, setShowHybridAndKcal] = useState<boolean>(false);
+  const [editingBlePlayerId, setEditingBlePlayerId] = useState<string | null>(null);
   const [blePlayerMap, setBlePlayerMap] = useState<Record<string, string>>(() => {
     if (typeof window === "undefined") return {};
     try {
@@ -2437,26 +2438,63 @@ function CargasContent() {
                                 {dev.connected ? "● Conectado" : "↻ Reconectando..."}
                               </span>
                             </div>
-                            <select
-                              value={dev.playerId}
-                              onChange={(e) => {
-                                const pid = e.target.value;
-                                setBleDevices((prev) => prev.map((d) => (d.id === dev.id ? { ...d, playerId: pid } : d)));
-                                setBlePlayerMap((prev) => {
-                                  const next = { ...prev, [dev.id]: pid, [dev.name]: pid };
-                                  try { localStorage.setItem("ble_device_player_map_v1", JSON.stringify(next)); } catch {}
-                                  return next;
-                                });
-                              }}
-                              style={{ padding: "5px 6px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "11.5px", fontWeight: 700, background: "#ffffff" }}
-                            >
-                              <option value="">-- Asignar a jugador --</option>
-                              {(jugadores || []).map((j: any) => (
-                                <option key={j.id} value={j.id}>
-                                  {(j.apodo || j.nombre || "").toUpperCase()}
-                                </option>
-                              ))}
-                            </select>
+                            {dev.playerId && editingBlePlayerId !== dev.id ? (
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "3px 6px", background: "#ffffff", borderRadius: "6px", border: "1px solid #e2e8f0" }}>
+                                <span style={{ fontSize: "11.5px", fontWeight: 800, color: "#1e3a8a" }}>
+                                  👤 {((jugadores || []).find((j: any) => j.id === dev.playerId)?.apodo || (jugadores || []).find((j: any) => j.id === dev.playerId)?.nombre || "Jugador").toUpperCase()}
+                                </span>
+                                <div style={{ display: "flex", gap: "6px" }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingBlePlayerId(dev.id)}
+                                    style={{ border: "none", background: "transparent", color: "#64748b", fontSize: "9.5px", fontWeight: 700, cursor: "pointer", padding: 0 }}
+                                    title="Cambiar deportista"
+                                  >
+                                    Cambiar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setBleDevices((prev) => prev.map((d) => (d.id === dev.id ? { ...d, playerId: "" } : d)));
+                                      setBlePlayerMap((prev) => {
+                                        const next = { ...prev };
+                                        delete next[dev.id];
+                                        delete next[dev.name];
+                                        try { localStorage.setItem("ble_device_player_map_v1", JSON.stringify(next)); } catch {}
+                                        return next;
+                                      });
+                                    }}
+                                    style={{ border: "none", background: "transparent", color: "#94a3b8", fontSize: "9.5px", fontWeight: 700, cursor: "pointer", padding: 0 }}
+                                    title="Desvincular deportista"
+                                  >
+                                    Desvincular
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <select
+                                value={dev.playerId}
+                                onChange={(e) => {
+                                  const pid = e.target.value;
+                                  setBleDevices((prev) => prev.map((d) => (d.id === dev.id ? { ...d, playerId: pid } : d)));
+                                  setBlePlayerMap((prev) => {
+                                    const next = { ...prev, [dev.id]: pid, [dev.name]: pid };
+                                    try { localStorage.setItem("ble_device_player_map_v1", JSON.stringify(next)); } catch {}
+                                    return next;
+                                  });
+                                  setEditingBlePlayerId(null);
+                                }}
+                                onBlur={() => setEditingBlePlayerId(null)}
+                                style={{ padding: "5px 6px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "11.5px", fontWeight: 700, background: "#ffffff" }}
+                              >
+                                <option value="">-- Asignar a jugador --</option>
+                                {(jugadores || []).map((j: any) => (
+                                  <option key={j.id} value={j.id}>
+                                    {(j.apodo || j.nombre || "").toUpperCase()}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
                               <div style={{ fontSize: "24px", fontWeight: 900, color: dev.bpm ? "#dc2626" : "#94a3b8" }}>
                                 {dev.bpm ? `${dev.bpm} ppm` : "-- ppm"}
