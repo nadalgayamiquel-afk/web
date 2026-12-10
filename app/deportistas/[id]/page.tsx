@@ -42,7 +42,10 @@ async function getJugador(id: string) {
 
   const supabase = createClient(supabaseUrl, supabaseKey);
   const { data } = await supabase.from("jugadores").select("*").eq("id", id).single();
-  return data as Jugador | null;
+  if (data) return data as Jugador;
+  const all = await getActiveJugadores();
+  const found = (all || []).find((j: any) => String(j.id) === String(id) || String(j.cor_id) === String(id));
+  return (found as Jugador) || null;
 }
 
 export default async function JugadorPage({ params }: PageProps) {
