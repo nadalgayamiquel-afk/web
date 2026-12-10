@@ -908,7 +908,7 @@ function InformeMesocicloContent() {
     const mdSet = new Set<string>();
     const allSet = new Set<string>();
     (teamGpsRecords || []).forEach((r) => {
-      const t = String(r.tarea || "").trim();
+      const t = String(r.tarea || r.metricas?.Tarea || r.metricas?.tarea || r.drill || r.periodo || "").trim();
       const tLow = t.toLowerCase();
       if (!t || tLow === "total" || tLow === "session" || tLow === "sesión" || tLow === "full") return;
       allSet.add(t);
@@ -922,7 +922,7 @@ function InformeMesocicloContent() {
   const matchesPeriodFilter = (r: any): boolean => {
     if (anualMdFilter !== "MD") return true;
     if (anualMatchPeriods.length === 0) return true;
-    const t = String(r.tarea || "").trim();
+    const t = String(r.tarea || r.metricas?.Tarea || r.metricas?.tarea || r.drill || r.periodo || "").trim();
     return anualMatchPeriods.includes(t);
   };
 
