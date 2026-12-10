@@ -923,18 +923,8 @@ function InformeMesocicloContent() {
 
   const matchesPeriodFilter = (r: any): boolean => {
     if (anualMdFilter !== "MD") return true;
-    const t = String(r.tarea || r.metricas?.Tarea || r.metricas?.tarea || r.drill || r.periodo || "").trim();
-    const tLow = t.toLowerCase();
-    if (
-      tLow.includes("activ") ||
-      tLow.includes("calent") ||
-      tLow.includes("warm") ||
-      tLow.includes("carrera") ||
-      tLow.includes("run")
-    ) {
-      return false;
-    }
     if (anualMatchPeriods.length === 0) return true;
+    const t = String(r.tarea || r.metricas?.Tarea || r.metricas?.tarea || r.drill || r.periodo || "").trim();
     return anualMatchPeriods.includes(t);
   };
 
