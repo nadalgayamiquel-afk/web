@@ -2441,7 +2441,7 @@ function CargasContent() {
                             {dev.playerId && editingBlePlayerId !== dev.id ? (
                               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "3px 6px", background: "#ffffff", borderRadius: "6px", border: "1px solid #e2e8f0" }}>
                                 <span style={{ fontSize: "11.5px", fontWeight: 800, color: "#1e3a8a" }}>
-                                  👤 {((jugadores || []).find((j: any) => j.id === dev.playerId)?.apodo || (jugadores || []).find((j: any) => j.id === dev.playerId)?.nombre || "Jugador").toUpperCase()}
+                                  👤 {((filteredJugadores || []).find((j: any) => j.id === dev.playerId)?.apodo || (filteredJugadores || []).find((j: any) => j.id === dev.playerId)?.nombre || "Jugador").toUpperCase()}
                                 </span>
                                 <div style={{ display: "flex", gap: "6px" }}>
                                   <button
@@ -2488,7 +2488,7 @@ function CargasContent() {
                                 style={{ padding: "5px 6px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "11.5px", fontWeight: 700, background: "#ffffff" }}
                               >
                                 <option value="">-- Asignar a jugador --</option>
-                                {(jugadores || []).map((j: any) => (
+                                {(filteredJugadores || []).map((j: any) => (
                                   <option key={j.id} value={j.id}>
                                     {(j.apodo || j.nombre || "").toUpperCase()}
                                   </option>
