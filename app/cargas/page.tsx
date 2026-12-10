@@ -400,6 +400,14 @@ function CargasContent() {
   const [editingBlePlayerId, setEditingBlePlayerId] = useState<string | null>(null);
   const [bleTabletMode, setBleTabletMode] = useState<boolean>(false);
   const [selectedBleDetailId, setSelectedBleDetailId] = useState<string | null>(null);
+  const [isRecordingSession, setIsRecordingSession] = useState<boolean>(false);
+  const isRecordingRef = useRef<boolean>(false);
+  useEffect(() => {
+    isRecordingRef.current = isRecordingSession;
+  }, [isRecordingSession]);
+  const [taskNameInput, setTaskNameInput] = useState<string>("");
+  const [bleTaskSplits, setBleTaskSplits] = useState<Array<{ id: string; name: string; durationSec: number; zones: [number, number, number, number, number]; splitAt: string }>>([]);
+  const [lastSplitSnapshot, setLastSplitSnapshot] = useState<[number, number, number, number, number]>([0, 0, 0, 0, 0]);
   const [playerHrZonesMap, setPlayerHrZonesMap] = useState<Record<string, [number, number, number, number]>>(() => {
     if (typeof window === "undefined") return {};
     try {
@@ -455,6 +463,9 @@ function CargasContent() {
           if (d.id !== devId) return d;
           const thresholds = getPlayerZoneThresholds(d.playerId);
           const zIdx = getZoneIndexForHr(hr, thresholds);
+          if (!isRecordingRef.current) {
+            return { ...d, bpm: hr, connected: true };
+          }
           const nextZones: [number, number, number, number, number] = [...d.zoneSeconds] as any;
           nextZones[zIdx] += 1;
           const nextHist = [...d.history.slice(-119), { t: nowStr, hr }];
@@ -2413,6 +2424,62 @@ function CargasContent() {
                       </button>
                       <button
                         type="button"
+                        onClick={() => setIsRecordingSession((r) => !r)}
+                        style={{
+                          padding: "7px 14px",
+                          borderRadius: "8px",
+                          border: "none",
+                          background: isRecordingSession ? "#dc2626" : "#16a34a",
+                          color: "#ffffff",
+                          fontSize: "12px",
+                          fontWeight: 800,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {isRecordingSession ? "⏹️ Parar Sesión" : "▶️ Iniciar Sesión"}
+                      </button>
+                      {isRecordingSession && (
+                        <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                          <input
+                            type="text"
+                            value={taskNameInput}
+                            onChange={(e) => setTaskNameInput(e.target.value)}
+                            placeholder={`Tarea ${bleTaskSplits.length + 1}`}
+                            style={{ padding: "6px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "11.5px", width: "110px", fontWeight: 700 }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const splitZones: [number, number, number, number, number] = [
+                                Math.max(0, totalZones[0] - lastSplitSnapshot[0]),
+                                Math.max(0, totalZones[1] - lastSplitSnapshot[1]),
+                                Math.max(0, totalZones[2] - lastSplitSnapshot[2]),
+                                Math.max(0, totalZones[3] - lastSplitSnapshot[3]),
+                                Math.max(0, totalZones[4] - lastSplitSnapshot[4]),
+                              ];
+                              const durSec = splitZones.reduce((a, b) => a + b, 0);
+                              const label = taskNameInput.trim() || `Tarea ${bleTaskSplits.length + 1}`;
+                              setBleTaskSplits((prev) => [
+                                ...prev,
+                                {
+                                  id: `split_${Date.now()}`,
+                                  name: label,
+                                  durationSec: durSec,
+                                  zones: splitZones,
+                                  splitAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+                                },
+                              ]);
+                              setLastSplitSnapshot([...totalZones] as any);
+                              setTaskNameInput("");
+                            }}
+                            style={{ padding: "7px 10px", borderRadius: "8px", border: "none", background: "#f59e0b", color: "#ffffff", fontSize: "11.5px", fontWeight: 800, cursor: "pointer" }}
+                          >
+                            ✂️ Corte
+                          </button>
+                        </div>
+                      )}
+                      <button
+                        type="button"
                         onClick={() => setBleTabletMode((v) => !v)}
                         style={{
                           padding: "7px 12px",
@@ -2597,6 +2664,21 @@ function CargasContent() {
                       );
                     })}
                   </div>
+                  {bleTaskSplits.length > 0 && (
+                    <div style={{ marginTop: "12px", borderTop: "1px solid #e2e8f0", paddingTop: "10px" }}>
+                      <div style={{ fontSize: "12px", fontWeight: 800, color: "#1e3a8a", marginBottom: "6px" }}>✂️ Cortes por Tarea</div>
+                      <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                        {bleTaskSplits.map((sp) => (
+                          <div key={sp.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#f8fafc", padding: "6px 10px", borderRadius: "6px", border: "1px solid #e2e8f0", fontSize: "11.5px" }}>
+                            <strong style={{ color: "#0f172a" }}>{sp.name} ({sp.splitAt})</strong>
+                            <span style={{ color: "#475569", fontWeight: 700 }}>
+                              {Math.round((sp.durationSec / 60) * 10) / 10} min · Z1:{Math.floor(sp.zones[0] / 60)}m Z2:{Math.floor(sp.zones[1] / 60)}m Z3:{Math.floor(sp.zones[2] / 60)}m Z4:{Math.floor(sp.zones[3] / 60)}m Z5:{Math.floor(sp.zones[4] / 60)}m
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* VISIÓN TABLET (PANTALLA COMPLETA CON COLORES POR ZONA) */}
