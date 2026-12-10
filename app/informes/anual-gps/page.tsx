@@ -654,6 +654,7 @@ function InformeMesocicloContent() {
     return "barras";
   });
   const [anualGroupMode, setAnualGroupMode] = useState<"microciclos" | "dias">("dias");
+  const [anualMdFilter, setAnualMdFilter] = useState<string>("ALL");
   const [zoomStartIdx, setZoomStartIdx] = useState<number>(0);
   const [zoomEndIdx, setZoomEndIdx] = useState<number>(0);
   const [sesionesByFecha, setSesionesByFecha] = useState<Record<string, { md?: string; rival?: string }>>({});
@@ -1063,10 +1064,15 @@ function InformeMesocicloContent() {
         };
       });
 
+      const filteredDayData =
+        anualMdFilter === "ALL"
+          ? dayData
+          : dayData.filter((d) => String(d.md || "").toUpperCase() === anualMdFilter);
+
       if (chart1SortMode === "valor") {
-        return [...dayData].sort((a, b) => b.Y1 - a.Y1);
+        return [...filteredDayData].sort((a, b) => b.Y1 - a.Y1);
       }
-      return dayData;
+      return filteredDayData;
     }
 
     const data = activeMicrocycles.map((mc) => {
@@ -1193,10 +1199,15 @@ function InformeMesocicloContent() {
         };
       });
 
+      const filteredDayData =
+        anualMdFilter === "ALL"
+          ? dayData
+          : dayData.filter((d) => String(d.md || "").toUpperCase() === anualMdFilter);
+
       if (chart2SortMode === "valor") {
-        return [...dayData].sort((a, b) => b.Y1 - a.Y1);
+        return [...filteredDayData].sort((a, b) => b.Y1 - a.Y1);
       }
-      return dayData;
+      return filteredDayData;
     }
 
     const data = activeMicrocycles.map((mc) => {
@@ -1657,6 +1668,32 @@ function InformeMesocicloContent() {
                 Por Días (Llenos y Vacíos)
               </button>
             </div>
+            {anualGroupMode === "dias" && (
+              <select
+                value={anualMdFilter}
+                onChange={(e) => setAnualMdFilter(e.target.value)}
+                style={{
+                  fontSize: "11px",
+                  fontWeight: 800,
+                  padding: "4px 8px",
+                  borderRadius: "6px",
+                  border: "1px solid #cbd5e1",
+                  background: anualMdFilter === "ALL" ? "#ffffff" : "#eff6ff",
+                  color: anualMdFilter === "ALL" ? "#334155" : "#1e3a8a",
+                  cursor: "pointer",
+                }}
+              >
+                <option value="ALL">Todos los MD</option>
+                <option value="MD">Solo MD (Partido)</option>
+                <option value="-5">-5 MD</option>
+                <option value="-4">-4 MD</option>
+                <option value="-3">-3 MD</option>
+                <option value="-2">-2 MD</option>
+                <option value="-1">-1 MD</option>
+                <option value="+1">+1 MD</option>
+                <option value="+2">+2 MD</option>
+              </select>
+            )}
           </div>
         </div>
 
