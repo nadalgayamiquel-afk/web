@@ -923,8 +923,10 @@ function InformeMesocicloContent() {
 
   const matchesPeriodFilter = (r: any): boolean => {
     if (anualMdFilter !== "MD") return true;
-    if (anualMatchPeriods.length === 0) return true;
     const t = String(r.tarea || r.metricas?.Tarea || r.metricas?.tarea || r.drill || r.periodo || "").trim();
+    const tLow = t.toLowerCase();
+    if (tLow.includes("activ")) return false;
+    if (anualMatchPeriods.length === 0) return true;
     return anualMatchPeriods.includes(t);
   };
 
