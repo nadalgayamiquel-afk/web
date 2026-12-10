@@ -517,7 +517,7 @@ function CargasContent() {
             dispositivo: d.name,
             fc: hr,
             zona: zIdx + 1,
-            tarea: typeof bleTaskName === "string" && bleTaskName.trim() ? bleTaskName.trim() : "Sesión",
+            tarea: taskNameInput.trim() || "Sesión",
           });
           return { ...d, bpm: hr, connected: true, zoneSeconds: nextZones, kcal: d.kcal + kcalPerSec, history: nextHist };
         })
