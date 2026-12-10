@@ -656,7 +656,7 @@ function InformeMesocicloContent() {
   const [anualGroupMode, setAnualGroupMode] = useState<"microciclos" | "dias">("dias");
   const [anualMdFilter, setAnualMdFilter] = useState<string>("ALL");
   const [anualMatchPeriods, setAnualMatchPeriods] = useState<string[]>([]);
-  const [anualExcludeWarmup, setAnualExcludeWarmup] = useState<boolean>(true);
+  const [showTareasDropdown, setShowTareasDropdown] = useState<boolean>(false);
   const [zoomStartIdx, setZoomStartIdx] = useState<number>(0);
   const [zoomEndIdx, setZoomEndIdx] = useState<number>(0);
   const [sesionesByFecha, setSesionesByFecha] = useState<Record<string, { md?: string; rival?: string }>>({});
@@ -918,12 +918,8 @@ function InformeMesocicloContent() {
 
   const matchesPeriodFilter = (r: any): boolean => {
     if (anualMdFilter !== "MD") return true;
-    const t = String(r.tarea || "").trim();
-    const tLow = t.toLowerCase();
-    if (anualExcludeWarmup && (tLow.includes("calent") || tLow.includes("warm") || tLow.includes("carrera") || tLow.includes("run"))) {
-      return false;
-    }
     if (anualMatchPeriods.length === 0) return true;
+    const t = String(r.tarea || "").trim();
     return anualMatchPeriods.includes(t);
   };
 
@@ -1152,7 +1148,6 @@ function InformeMesocicloContent() {
     anualGroupMode,
     anualMdFilter,
     anualMatchPeriods,
-    anualExcludeWarmup,
     teamGpsRecords,
     anualGroupMode,
     zoomStartIdx,
@@ -1291,7 +1286,6 @@ function InformeMesocicloContent() {
     anualGroupMode,
     anualMdFilter,
     anualMatchPeriods,
-    anualExcludeWarmup,
     teamGpsRecords,
     gpsFilter,
   ]);
@@ -1729,50 +1723,72 @@ function InformeMesocicloContent() {
                 <option value="+2">+2 MD</option>
               </select>
             )}
-            {anualGroupMode === "dias" && anualMdFilter === "MD" && (
-              <div style={{ display: "inline-flex", alignItems: "center", gap: "4px", marginLeft: "4px", flexWrap: "wrap" }}>
-                {availableMdTareas.map((tareaName) => {
-                  const active = anualMatchPeriods.includes(tareaName);
-                  return (
-                    <button
-                      key={tareaName}
-                      type="button"
-                      onClick={() =>
-                        setAnualMatchPeriods((prev) =>
-                          prev.includes(tareaName) ? prev.filter((x) => x !== tareaName) : [...prev, tareaName]
-                        )
-                      }
-                      style={{
-                        fontSize: "10px",
-                        fontWeight: active ? 800 : 600,
-                        padding: "3px 7px",
-                        borderRadius: "5px",
-                        border: active ? "1px solid #1e3a8a" : "1px solid #cbd5e1",
-                        background: active ? "#eff6ff" : "#ffffff",
-                        color: active ? "#1e3a8a" : "#64748b",
-                        cursor: "pointer",
-                      }}
-                    >
-                      {tareaName}
-                    </button>
-                  );
-                })}
+            {anualGroupMode === "dias" && anualMdFilter === "MD" && availableMdTareas.length > 0 && (
+              <div style={{ position: "relative", display: "inline-block" }}>
                 <button
                   type="button"
-                  onClick={() => setAnualExcludeWarmup((v) => !v)}
+                  onClick={() => setShowTareasDropdown((v) => !v)}
                   style={{
-                    fontSize: "10px",
-                    fontWeight: anualExcludeWarmup ? 700 : 500,
-                    padding: "3px 7px",
-                    borderRadius: "5px",
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    padding: "4px 9px",
+                    borderRadius: "6px",
                     border: "1px solid #cbd5e1",
-                    background: anualExcludeWarmup ? "#f1f5f9" : "#ffffff",
-                    color: anualExcludeWarmup ? "#334155" : "#94a3b8",
+                    background: anualMatchPeriods.length > 0 ? "#eff6ff" : "#ffffff",
+                    color: anualMatchPeriods.length > 0 ? "#1e3a8a" : "#334155",
                     cursor: "pointer",
                   }}
                 >
-                  {anualExcludeWarmup ? "Sin calent." : "Con calent."}
+                  Tareas {anualMatchPeriods.length > 0 ? `(${anualMatchPeriods.length}/${availableMdTareas.length})` : "(Todas)"} ▾
                 </button>
+                {showTareasDropdown && (
+                  <div
+                    style={{
+                      position: "absolute",
+                      top: "100%",
+                      left: 0,
+                      marginTop: "4px",
+                      background: "#ffffff",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "8px",
+                      padding: "8px",
+                      boxShadow: "0 10px 25px rgba(0,0,0,0.12)",
+                      zIndex: 50,
+                      minWidth: "210px",
+                      maxHeight: "240px",
+                      overflowY: "auto",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "4px",
+                    }}
+                  >
+                    <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", fontWeight: 800, color: "#0f172a", cursor: "pointer", paddingBottom: "4px", borderBottom: "1px solid #e2e8f0" }}>
+                      <input
+                        type="checkbox"
+                        checked={anualMatchPeriods.length === 0}
+                        onChange={() => setAnualMatchPeriods([])}
+                      />
+                      Todas las tareas
+                    </label>
+                    {availableMdTareas.map((tareaName) => {
+                      const checked = anualMatchPeriods.includes(tareaName);
+                      return (
+                        <label key={tareaName} style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", fontWeight: 600, color: "#334155", cursor: "pointer" }}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setAnualMatchPeriods((prev) =>
+                                prev.includes(tareaName) ? prev.filter((x) => x !== tareaName) : [...prev, tareaName]
+                              )
+                            }
+                          />
+                          {tareaName}
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </div>
