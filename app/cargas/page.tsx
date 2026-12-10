@@ -11,6 +11,7 @@ import { ExternalDatabaseLinks, DEFAULT_EXTERNAL_LINKS } from "@/app/lib/externa
 import CargaExternaSection from "./CargaExternaSection";
 import { resolvePlanificacionMD, getLocalStoragePlanificacionDays } from "@/app/lib/planificacionMd";
 import { findMatchingJugador, extractPlayerNameFromRow, extractDatesFromRow, isRowMatchingDate, normalizeDateStr } from "@/app/lib/playerMatching";
+import { supabase } from "@/lib/supabase";
 
 class CargaExternaErrorBoundary extends Component<
   { children: ReactNode },
@@ -435,6 +436,44 @@ function CargasContent() {
     bleDevicesRef.current = bleDevices;
   }, [bleDevices]);
 
+  const bleCrudoBufferRef = useRef<Array<{
+    fecha: string;
+    hora: string;
+    jugador_id: string | null;
+    jugador_nombre: string;
+    dispositivo: string;
+    fc: number;
+    zona: number;
+    tarea: string;
+  }>>([]);
+
+  const flushBleCrudoToDb = async () => {
+    const batch = bleCrudoBufferRef.current.splice(0, bleCrudoBufferRef.current.length);
+    if (batch.length === 0) return;
+    try {
+      const { error } = await supabase.from("fc_crudo").insert(batch);
+      if (error) {
+        console.warn("Supabase fc_crudo insert:", error.message);
+      }
+    } catch (err) {
+      console.warn("Supabase fc_crudo error:", err);
+    }
+  };
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (bleCrudoBufferRef.current.length > 0) {
+        flushBleCrudoToDb();
+      }
+    }, 10000);
+    return () => {
+      clearInterval(timer);
+      if (bleCrudoBufferRef.current.length > 0) {
+        flushBleCrudoToDb();
+      }
+    };
+  }, []);
+
   const getPlayerZoneThresholds = (playerId: string): [number, number, number, number] => {
     return (playerId && playerHrZonesRef.current[playerId]) || [115, 134, 153, 172];
   };
@@ -469,6 +508,17 @@ function CargasContent() {
           const nextZones: [number, number, number, number, number] = [...d.zoneSeconds] as any;
           nextZones[zIdx] += 1;
           const nextHist = [...d.history, { t: nowStr, hr }];
+          const matchedPlayer = jugadoresList.find((j) => j.id === d.playerId);
+          bleCrudoBufferRef.current.push({
+            fecha: new Date().toISOString().slice(0, 10),
+            hora: nowStr,
+            jugador_id: d.playerId || null,
+            jugador_nombre: matchedPlayer ? `${matchedPlayer.nombre || ""} ${matchedPlayer.apellidos || ""}`.trim() || d.name : d.name,
+            dispositivo: d.name,
+            fc: hr,
+            zona: zIdx + 1,
+            tarea: typeof bleTaskName === "string" && bleTaskName.trim() ? bleTaskName.trim() : "Sesión",
+          });
           return { ...d, bpm: hr, connected: true, zoneSeconds: nextZones, kcal: d.kcal + kcalPerSec, history: nextHist };
         })
       );
