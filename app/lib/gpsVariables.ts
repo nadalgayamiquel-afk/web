@@ -115,7 +115,7 @@ export const BASE_GPS_VARIABLES: GpsVariableDef[] = [
   },
   {
     key: "Acc+Dec",
-    label: "Aceleraciones + Desaceleraciones (+3 m/s²)",
+    label: "Acc-Dec (+3)",
     shortLabel: "Acc+Dec (+3)",
     unit: "nº",
     categoria: "Aceleraciones y Desaceleraciones",
