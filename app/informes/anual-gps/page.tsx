@@ -908,16 +908,18 @@ function InformeMesocicloContent() {
     const mdSet = new Set<string>();
     const allSet = new Set<string>();
     (teamGpsRecords || []).forEach((r) => {
+      if (subView === "jugador" && jugador?.id && r.jugador_id !== jugador.id) return;
       const t = String(r.tarea || r.metricas?.Tarea || r.metricas?.tarea || r.drill || r.periodo || "").trim();
       const tLow = t.toLowerCase();
       if (!t || tLow === "total" || tLow === "session" || tLow === "sesión" || tLow === "full") return;
       allSet.add(t);
       const ses = sesionesByFecha[r.fecha];
-      const isMd = Boolean(ses && (String(ses.md || "").toUpperCase() === "MD" || String(ses.rival || "").trim()));
+      const rowMd = String(r.metricas?.MD || r.md || "").toUpperCase();
+      const isMd = rowMd === "MD" || Boolean(ses && (String(ses.md || "").toUpperCase() === "MD" || String(ses.rival || "").trim()));
       if (isMd) mdSet.add(t);
     });
     return Array.from(mdSet.size > 0 ? mdSet : allSet).sort();
-  }, [teamGpsRecords, sesionesByFecha]);
+  }, [teamGpsRecords, sesionesByFecha, subView, jugador]);
 
   const matchesPeriodFilter = (r: any): boolean => {
     if (anualMdFilter !== "MD") return true;
