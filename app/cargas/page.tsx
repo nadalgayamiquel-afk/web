@@ -487,8 +487,20 @@ function CargasContent() {
   };
 
   const subscribeBleDevice = async (device: any, devId: string) => {
-    const server = await device.gatt.connect();
-    const service = await server.getPrimaryService("heart_rate");
+    let server = await device.gatt.connect();
+    if (!server.connected) {
+      await new Promise((r) => setTimeout(r, 350));
+      server = await device.gatt.connect();
+    }
+    let service;
+    try {
+      service = await server.getPrimaryService("heart_rate");
+    } catch {
+      await new Promise((r) => setTimeout(r, 400));
+      server = await device.gatt.connect();
+      service = await server.getPrimaryService("heart_rate");
+    }
+    setBleError(null);
     const char = await service.getCharacteristic("heart_rate_measurement");
     char.oncharacteristicvaluechanged = (ev: any) => {
       const val: DataView = ev.target.value;
