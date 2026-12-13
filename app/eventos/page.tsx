@@ -87,7 +87,7 @@ const DEFAULT_TIPOS_EVENTO_CONFIG: TipoEventoConfig[] = [
   { codigo: "VD", nombre: "Video", color: "#713f12", bg: "#fef08a", border: "#fde047" },
   { codigo: "Red", nombre: "Readaptación", color: "#713f12", bg: "#fef9c3", border: "#fef08a" },
   { codigo: "Ot", nombre: "Otros", color: "#1e293b", bg: "#e2e8f0", border: "#cbd5e1" },
-  { codigo: "Va", nombre: "Valoraciones", color: "#166534", bg: "#dcfce7", border: "#86efac" },
+  { codigo: "Va", nombre: "Valoraciones", color: "#581c87", bg: "#f3e8ff", border: "#d8b4fe" },
   { codigo: "Cop", nombre: "Coadyuvante Opcional", color: "#ffffff", bg: "#d97706", border: "#b45309" },
   { codigo: "Oop", nombre: "Campo Opcional", color: "#ffffff", bg: "#1e40af", border: "#1e3a8a" },
   { codigo: "PaAm", nombre: "Partido Amistoso", color: "#881337", bg: "#ffe4e6", border: "#fca5a5" },
@@ -1400,6 +1400,10 @@ export default function EventosCalendarPage() {
     // 3. Video / Charla (rosa / coral pastel)
     if (cat === "charla" || /VIDEO|VÍDEO|CHARLA/i.test(code + " " + name) || code.startsWith("VD")) {
       return { bg: "#f8cecc", text: "#000000", border: "#e1a8a7" };
+    }
+    // 3b. Valoraciones (morado claro)
+    if (/VALORACI/i.test(code + " " + name) || code === "VA" || code.startsWith("VA ")) {
+      return { bg: "#e9d5ff", text: "#000000", border: "#c084fc" };
     }
     // 4. Gym / Coadyuvante / Fuerza (verde suave)
     if (cat === "gimnasio" || /GYM|GIMNASIO|FUERZA|COADYUVANTE/i.test(code + " " + name) || code === "GYM") {
