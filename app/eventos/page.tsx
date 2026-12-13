@@ -87,7 +87,7 @@ const DEFAULT_TIPOS_EVENTO_CONFIG: TipoEventoConfig[] = [
   { codigo: "VD", nombre: "Video", color: "#713f12", bg: "#fef08a", border: "#fde047" },
   { codigo: "Red", nombre: "Readaptación", color: "#713f12", bg: "#fef9c3", border: "#fef08a" },
   { codigo: "Ot", nombre: "Otros", color: "#1e293b", bg: "#e2e8f0", border: "#cbd5e1" },
-  { codigo: "Va", nombre: "Valoraciones", color: "#7c2d12", bg: "#ffedd5", border: "#fed7aa" },
+  { codigo: "Va", nombre: "Valoraciones", color: "#166534", bg: "#dcfce7", border: "#86efac" },
   { codigo: "Cop", nombre: "Coadyuvante Opcional", color: "#ffffff", bg: "#d97706", border: "#b45309" },
   { codigo: "Oop", nombre: "Campo Opcional", color: "#ffffff", bg: "#1e40af", border: "#1e3a8a" },
   { codigo: "PaAm", nombre: "Partido Amistoso", color: "#881337", bg: "#ffe4e6", border: "#fca5a5" },
@@ -1454,6 +1454,9 @@ export default function EventosCalendarPage() {
       if (/aeroport|aeropuerto|viaje/i.test(lug + " " + orient + " " + com)) {
         subTitle = lug || orient || com || "Aeroport del Prat";
       }
+    } else if (/valoraci/i.test(name + " " + code) || code === "VA" || code.startsWith("VA ")) {
+      mainTitle = "VALORACIONES";
+      subTitle = com || orient || "";
     } else if (/video|vídeo|charla/i.test(name + " " + code) || code.startsWith("VD") || ev.tipoCat === "charla") {
       let extra = (orient || com).trim();
       if (!extra && /^(?:VD|VIDEO|VÍDEO)\s+(.+)$/i.test(code + " " + name)) {
