@@ -8010,8 +8010,8 @@ export function CalendarGrid({
                                   >
                                     <input
                                       type="text"
-                                      value={ev.lugar || ""}
-                                      onChange={(e) => handleEventoBlockUpdate(d.id, d.fecha, slotIdx, "lugar", e.target.value)}
+                                      value={ev.tipo === "Va" ? (ev.comentario || "") : (ev.lugar || "")}
+                                      onChange={(e) => handleEventoBlockUpdate(d.id, d.fecha, slotIdx, ev.tipo === "Va" ? "comentario" : "lugar", e.target.value)}
                                       placeholder=""
                                       style={{ width: "100%", background: "transparent", border: "none", fontSize: "11px", fontWeight: 800, textAlign: "center", outline: "none", color: textColor, textTransform: "uppercase" }}
                                     />
