@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { getActiveJugadores, getGpsDatosReport, getOptimizadorSessionNumber, getSesionesDiaRange, getRivalesBBDD } from "@/app/actions";
 import { comparePlayersByTacticalPosition } from "@/app/lib/posiciones";
+import { normalizeDateStr } from "@/app/lib/playerMatching";
 import { ReportNav } from "@/app/informes/ReportNav";
 import { useReportClubInfo } from "@/app/lib/useReportClubInfo";
 import { getStoredRivales, findRivalEscudoUrl } from "@/app/lib/rivales";
@@ -939,7 +940,8 @@ function InformeMesocicloContent() {
 
     const records = (teamGpsRecords || []).filter((r) => {
       if (r.jugador_id !== playerId) return false;
-      if (r.fecha < mc.start || r.fecha > mc.end) return false;
+      const rFecha = normalizeDateStr(r.fecha);
+      if (rFecha < mc.start || rFecha > mc.end) return false;
       if (gpsFilter === "REAL" && isRecordSimulado(r)) return false;
       if (!matchesPeriodFilter(r)) return false;
       return true;
@@ -969,7 +971,8 @@ function InformeMesocicloContent() {
       metricKey.toLowerCase().includes("pico");
 
     const records = (teamGpsRecords || []).filter((r) => {
-      if (r.fecha < mc.start || r.fecha > mc.end) return false;
+      const rFecha = normalizeDateStr(r.fecha);
+      if (rFecha < mc.start || rFecha > mc.end) return false;
       if (gpsFilter === "REAL" && isRecordSimulado(r)) return false;
       if (!matchesPeriodFilter(r)) return false;
       return true;
