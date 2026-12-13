@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { resolvePlanificacionMD, isMatchDaySession } from "@/app/lib/planificacionMd";
+import { normalizeDateStr } from "@/app/lib/playerMatching";
 import {
   detectMicrocycleType,
   saveMicrocycleTypeOverride,
@@ -2001,7 +2002,8 @@ export default function CargaExternaSection({
   const allSessionDates = useMemo(() => {
     const set = new Set<string>();
     (gpsRecords || []).forEach((r) => {
-      if (r.fecha) set.add(r.fecha);
+      const f = normalizeDateStr(r.fecha);
+      if (f) set.add(f);
     });
     return Array.from(set).sort().reverse();
   }, [gpsRecords]);
