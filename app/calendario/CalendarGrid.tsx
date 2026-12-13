@@ -187,7 +187,7 @@ export const DEFAULT_TIPOS_EVENTO_CONFIG: TipoEventoConfig[] = [
   { codigo: "VD PROPIO", nombre: "Video Propio", color: "#713f12", bg: "#fef08a", border: "#fde047", categoria: "especifico" },
   { codigo: "Red", nombre: "Readaptación (Red)", color: "#713f12", bg: "#fef9c3", border: "#fef08a", categoria: "especifico" },
   { codigo: "Ot", nombre: "Otros (Ot)", color: "#1e293b", bg: "#e2e8f0", border: "#cbd5e1", categoria: "especifico" },
-  { codigo: "Va", nombre: "Valoraciones (Va)", color: "#7c2d12", bg: "#ffedd5", border: "#fed7aa", categoria: "especifico" },
+  { codigo: "Va", nombre: "Valoraciones (Va)", color: "#166534", bg: "#dcfce7", border: "#86efac", categoria: "especifico" },
   { codigo: "Cop", nombre: "Coadyuvante Opcional (Cop)", color: "#ffffff", bg: "#d97706", border: "#b45309", categoria: "especifico" },
   { codigo: "Oop", nombre: "Campo Opcional (Oop)", color: "#ffffff", bg: "#1e40af", border: "#1e3a8a", categoria: "especifico" },
   { codigo: "PaAm", nombre: "Partido Amistoso (PaAm)", color: "#881337", bg: "#ffe4e6", border: "#fca5a5", categoria: "especifico" },
