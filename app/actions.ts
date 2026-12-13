@@ -731,27 +731,6 @@ export async function syncGoogleSheetGpsData() {
           let p3 = parseInt(parts[2], 10);
           if (p3 < 100) p3 += 2000;
 
-          // Caso especial: 11/10/2026 es 11 de Octubre (J7 Algeciras)
-          if ((p1 === 11 && p2 === 10) || (p1 === 10 && p2 === 11)) {
-            return `${p3}-10-11`;
-          }
-
-          // Si una parte es 11 (Noviembre en temporada 2026-2027), el mes es 11
-          if (p1 === 11 && p2 <= 30) {
-            return `${p3}-11-${String(p2).padStart(2, "0")}`;
-          }
-          if (p2 === 11 && p1 <= 30) {
-            return `${p3}-11-${String(p1).padStart(2, "0")}`;
-          }
-
-          // Si una parte es 10 (Octubre en temporada 2026-2027), el mes es 10
-          if (p1 === 10 && p2 <= 31) {
-            return `${p3}-10-${String(p2).padStart(2, "0")}`;
-          }
-          if (p2 === 10 && p1 <= 31) {
-            return `${p3}-10-${String(p1).padStart(2, "0")}`;
-          }
-
           if (p1 > 12) {
             return `${p3}-${String(p2).padStart(2, "0")}-${String(p1).padStart(2, "0")}`;
           }
