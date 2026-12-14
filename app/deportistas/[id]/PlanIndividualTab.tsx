@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from "react";
 import { normalizeDateStr } from "@/app/lib/playerMatching";
+import { getStoredRivales, findRivalEscudoUrl } from "@/app/lib/rivales";
 
 interface DayPlanCell {
   tipoContenido: string;
@@ -10,6 +11,8 @@ interface DayPlanCell {
   comentario: string;
   z4Min?: string;
   z5Min?: string;
+  comJugador1?: string;
+  comJugador2?: string;
 }
 
 interface PlanIndividualTabProps {
@@ -487,31 +490,40 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
             {openSections.contexto && (
               <>
                 <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  <td style={stickyLeftStyle}>Rival / Sesión</td>
+                  <td style={stickyLeftStyle}>Sesión</td>
                   {visibleDates.map((f) => {
                     const pDay = planDays.find((d: any) => normalizeDateStr(d.fecha) === f);
+                    const mdLabel = pDay?.md || "-";
+                    const isMd = String(mdLabel).toUpperCase() === "MD" || Boolean(pDay?.rival);
+                    const escudo = isMd && pDay?.rival ? findRivalEscudoUrl(pDay.rival, getStoredRivales() as any) : null;
                     return (
-                      <td key={f} style={{ padding: "3px 4px", fontSize: "10px", textAlign: "center", borderRight: "1px solid #e2e8f0", color: "#334155" }}>
-                        {pDay?.rival ? `vs ${pDay.rival}` : pDay?.tipo || "-"}
+                      <td key={f} style={{ padding: "3px 4px", fontSize: "10px", textAlign: "center", borderRight: "1px solid #e2e8f0", color: isMd ? "#991b1b" : "#1e3a8a", fontWeight: 800 }}>
+                        <div style={{ display: "inline-flex", alignItems: "center", gap: "4px", justifyContent: "center" }}>
+                          <span>{mdLabel}</span>
+                          {escudo && <img src={escudo} alt={pDay?.rival || "Rival"} title={pDay?.rival || ""} style={{ width: "16px", height: "16px", objectFit: "contain" }} />}
+                        </div>
                       </td>
                     );
                   })}
+                  {showTotalCol && <td style={{ background: "#f8fafc" }} />}
                 </tr>
                 <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
                   <td style={stickyLeftStyle}>Disponibilidad</td>
                   {visibleDates.map((f) => {
                     const hasGps = Boolean(playerGpsByDate[f]?.length);
+                    const dispBg = !jugador.activo ? "#fee2e2" : hasGps ? "#dcfce7" : "#f1f5f9";
+                    const dispColor = !jugador.activo ? "#991b1b" : hasGps ? "#166534" : "#64748b";
+                    const dispText = !jugador.activo ? "Baja" : hasGps ? "Disponible" : "-";
                     return (
-                      <td key={f} style={{ padding: "3px 4px", fontSize: "10px", textAlign: "center", borderRight: "1px solid #e2e8f0" }}>
-                        <span style={{ padding: "1px 5px", borderRadius: "4px", background: hasGps ? "#dcfce7" : "#f1f5f9", color: hasGps ? "#166534" : "#94a3b8", fontWeight: 700 }}>
-                          {hasGps ? "OK" : "-"}
-                        </span>
+                      <td key={f} style={{ padding: "3px 4px", fontSize: "10px", textAlign: "center", borderRight: "1px solid #e2e8f0", background: dispBg, color: dispColor, fontWeight: 800 }}>
+                        {dispText}
                       </td>
                     );
                   })}
+                  {showTotalCol && <td style={{ background: "#f8fafc" }} />}
                 </tr>
                 <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  <td style={stickyLeftStyle}>Comentarios Eq.</td>
+                  <td style={stickyLeftStyle}>Comentario Eq.</td>
                   {visibleDates.map((f) => {
                     const pDay = planDays.find((d: any) => normalizeDateStr(d.fecha) === f);
                     return (
@@ -520,7 +532,25 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
                       </td>
                     );
                   })}
+                  {showTotalCol && <td style={{ background: "#f8fafc" }} />}
                 </tr>
+                {(["comJugador1", "comJugador2"] as const).map((cKey, idx) => (
+                  <tr key={cKey} style={{ borderBottom: "1px solid #e2e8f0" }}>
+                    <td style={stickyLeftStyle}>Comentario {idx + 1} Jug.</td>
+                    {visibleDates.map((f) => (
+                      <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
+                        <input
+                          type="text"
+                          placeholder="..."
+                          value={planByDate[f]?.[cKey] || ""}
+                          onChange={(e) => updateDayPlan(f, cKey, e.target.value)}
+                          style={{ width: "100%", border: "none", background: "transparent", fontSize: "9.5px", textAlign: "center", outline: "none", color: "#334155" }}
+                        />
+                      </td>
+                    ))}
+                    {showTotalCol && <td style={{ background: "#f8fafc" }} />}
+                  </tr>
+                ))}
               </>
             )}
 
