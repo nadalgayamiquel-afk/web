@@ -58,15 +58,16 @@ function getMetricVal(metricas: any, key: string): number {
 }
 
 export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDia = [], estadoDiario = {} }: PlanIndividualTabProps) {
+  const toLocalYMD = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
   const getMondaySunday = () => {
     const now = new Date();
     const day = now.getDay(); // 0=Dom, 1=Lun, ...
     const diffToMon = day === 0 ? -6 : 1 - day;
-    const mon = new Date(now);
-    mon.setDate(now.getDate() + diffToMon);
-    const sun = new Date(mon);
-    sun.setDate(mon.getDate() + 6);
-    return { mon: mon.toISOString().slice(0, 10), sun: sun.toISOString().slice(0, 10) };
+    const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon);
+    const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+    return { mon: toLocalYMD(mon), sun: toLocalYMD(sun) };
   };
 
   const [viewMode, setViewMode] = useState<"microciclo" | "mesociclo" | "temporada">("microciclo");

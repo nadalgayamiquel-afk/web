@@ -23,7 +23,14 @@ export default function PlanIndividualPage() {
       .then(([jList, gList, sList, eMap]) => {
         const list = Array.isArray(jList) ? jList : [];
         setJugadores(list);
-        if (list.length > 0) setSelectedId(list[0].id);
+        if (list.length > 0) {
+          let lastId = "";
+          try {
+            lastId = localStorage.getItem("plan_individual_last_player_id") || "";
+          } catch {}
+          const exists = lastId && list.some((j: any) => j.id === lastId);
+          setSelectedId(exists ? lastId : list[0].id);
+        }
         setGpsRecords(Array.isArray(gList) ? gList : []);
         setSesionesDia(Array.isArray(sList) ? sList : []);
         setEstadoDiario(eMap && typeof eMap === "object" ? eMap : {});
@@ -48,7 +55,12 @@ export default function PlanIndividualPage() {
             <span style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Deportista:</span>
             <select
               value={selectedId}
-              onChange={(e) => setSelectedId(e.target.value)}
+              onChange={(e) => {
+                setSelectedId(e.target.value);
+                try {
+                  localStorage.setItem("plan_individual_last_player_id", e.target.value);
+                } catch {}
+              }}
               style={{ padding: "6px 10px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "12px", fontWeight: 800, color: "#0f172a", background: "#ffffff" }}
             >
               {jugadores.map((j) => (
