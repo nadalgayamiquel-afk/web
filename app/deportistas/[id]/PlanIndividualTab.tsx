@@ -62,7 +62,7 @@ function getMetricVal(metricas: any, key: string): number {
   }
   const aliases: Record<string, string[]> = {
     "Distancia Total (m)": ["Total Distance (m)", "Distance (m)", "Distancia (m)", "Distancia Total"],
-    "Dist. 19,8 (m)": ["Dist. >19.8 km/h (m)", "Dist >19.8 (m)", "Distance >19.8 km/h", "HSR (m)", "Dist. 19.8 (m)"],
+    "Dist. 19,8 (m)": ["HSR Abs (m)", "HSR Abs", "Dist. >19.8 km/h (m)", "Dist >19.8 (m)", "Distance >19.8 km/h", "HSR (m)", "Dist. 19.8 (m)"],
     "HSR Abs (m)": ["HSR Abs", "HSR (m)", "Dist. >21 km/h (m)"],
     "Acc+Dec": ["Acc+Dec (+3)", "Acc + Dec", "Acc+Dec >3", "Accelerations + Decelerations"],
     "Sprints (nº)": ["Sprints", "Nº Sprints", "Sprints (+24 km/h)", "Sprint Count"],
@@ -84,7 +84,7 @@ function getMetricVal(metricas: any, key: string): number {
   if (key.includes("19,8") || key.includes("19.8")) {
     matchedKey = findKey((k) => k.includes("19,8") || k.includes("19.8"));
   } else if (key.toLowerCase().includes("acc+dec")) {
-    matchedKey = findKey((k) => k.includes("acc") && k.includes("dec"));
+    matchedKey = findKey((k) => (k.includes("acc") && k.includes("dec")) || (k.includes("acel") && k.includes("desacel")));
   } else if (key.toLowerCase().includes("sprint")) {
     matchedKey = findKey((k) => k.includes("sprint") && !k.includes("dist"));
   } else if (key.toLowerCase().includes("vel")) {
