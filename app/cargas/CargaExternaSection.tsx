@@ -1002,6 +1002,58 @@ export default function CargaExternaSection({
     saveCompetitiveProfileMatchesServer(nextCustom).catch(() => {});
   };
 
+  const [profileSyncMsg, setProfileSyncMsg] = useState<string | null>(null);
+
+  const handleSyncCompetitiveProfileMatches = () => {
+    const teamMatches = getAllTeamMatches(gpsRecords, planificacionDays);
+    const matchDates = teamMatches.map((m: any) => m.fecha);
+    const nextCustom: Record<string, any[]> = { ...customPlayerMatches };
+    let updatedPlayers = 0;
+
+    jugadores.forEach((j: any) => {
+      const enteros: Array<{ fecha: string; modo: "entero" }> = [];
+      const partes: Array<{ fecha: string; modo: "parte" }> = [];
+
+      matchDates.forEach((fecha: string) => {
+        const rows = (gpsRecords || []).filter((r: any) => r.jugador_id === j.id && r.fecha === fecha);
+        if (rows.length === 0) return;
+        const has1P = rows.some((r: any) => isFirstHalfTask(r.tarea));
+        const has2P = rows.some((r: any) => isSecondHalfTask(r.tarea));
+        const hasFull = rows.some((r: any) => {
+          const t = String(r.tarea || "").toLowerCase();
+          return (t.includes("partido") || t.includes("match") || t === "total") && Number(r.metricas?.["Duración (min)"] || r.metricas?.["Tiempo"] || 0) >= 75;
+        });
+        if ((has1P && has2P) || hasFull) {
+          enteros.push({ fecha, modo: "entero" });
+        } else if (has1P || has2P) {
+          partes.push({ fecha, modo: "parte" });
+        }
+      });
+
+      const selected: Array<{ fecha: string; modo: "entero" | "parte" }> = [...enteros];
+      if (enteros.length < 5 && partes.length > 0) {
+        const needed = 5 - enteros.length;
+        selected.push(...partes.slice(0, needed));
+      }
+
+      if (selected.length > 0) {
+        nextCustom[j.id] = selected;
+        updatedPlayers++;
+      }
+    });
+
+    setCustomPlayerMatches(nextCustom);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("gps_competitive_profile_custom_matches", JSON.stringify(nextCustom));
+        window.dispatchEvent(new CustomEvent("gps_competitive_profile_matches_updated", { detail: nextCustom }));
+      } catch (e) {}
+    }
+    saveCompetitiveProfileMatchesServer(nextCustom).catch(() => {});
+    setProfileSyncMsg(`✓ ${updatedPlayers} jugadores actualizados`);
+    setTimeout(() => setProfileSyncMsg(null), 4000);
+  };
+
   useEffect(() => {
     function handleClickOutside() {
       if (pinnedMethodPlayerId) {
@@ -5949,6 +6001,31 @@ export default function CargaExternaSection({
               >
                 1ª y 2ª parte
               </span>
+              <button
+                type="button"
+                onClick={handleSyncCompetitiveProfileMatches}
+                style={{
+                  padding: "4px 10px",
+                  borderRadius: "6px",
+                  border: "1px solid #ea580c",
+                  background: "#fff7ed",
+                  color: "#c2410c",
+                  fontSize: "11px",
+                  fontWeight: 800,
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "4px",
+                }}
+                title="Añade todos los partidos enteros a cada jugador, y las partes sueltas en jugadores con menos de 5 partidos"
+              >
+                🔄 Actualizar Partidos
+              </button>
+              {profileSyncMsg && (
+                <span style={{ fontSize: "11px", fontWeight: 700, color: "#16a34a" }}>
+                  {profileSyncMsg}
+                </span>
+              )}
             </div>
 
             {/* Selector de columnas favoritas y Filtros */}
