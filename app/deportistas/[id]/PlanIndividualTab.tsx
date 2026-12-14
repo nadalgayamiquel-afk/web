@@ -726,14 +726,28 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                     {renderLeftLabel("ext_tareas", "Tareas")}
                     {visibleDates.map((f) => {
                       const rows = playerGpsByDate[f] || [];
+                      const tareasList: string[] = [];
+                      rows.forEach((r: any) => {
+                        const direct = String(r.tarea || r.metricas?.Tarea || r.metricas?.tarea || "").trim();
+                        if (direct) tareasList.push(direct);
+                        const desglose = r.metricas?.tareas_desglose || r.tareas_desglose || r.metricas?.drills || r.tareas;
+                        if (Array.isArray(desglose)) {
+                          desglose.forEach((d: any) => {
+                            const n = String(typeof d === "string" ? d : d?.tarea || d?.nombre || d?.drill || "").trim();
+                            if (n) tareasList.push(n);
+                          });
+                        } else if (desglose && typeof desglose === "object") {
+                          Object.keys(desglose).forEach((k) => {
+                            if (k.trim()) tareasList.push(k.trim());
+                          });
+                        }
+                      });
                       const tareas = Array.from(
                         new Set(
-                          rows
-                            .map((r: any) => String(r.tarea || r.metricas?.Tarea || r.metricas?.tarea || "").trim())
-                            .filter((t: string) => {
-                              const low = t.toLowerCase();
-                              return Boolean(t) && low !== "total" && low !== "session" && low !== "sesión" && low !== "full";
-                            })
+                          tareasList.filter((t: string) => {
+                            const low = t.toLowerCase();
+                            return Boolean(t) && low !== "total" && low !== "session" && low !== "sesión" && low !== "full";
+                          })
                         )
                       );
                       return (
