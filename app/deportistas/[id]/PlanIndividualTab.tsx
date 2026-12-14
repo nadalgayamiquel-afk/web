@@ -608,17 +608,32 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                   !hiddenRows[`ctx_${cKey}`] ? (
                     <tr key={cKey} style={{ borderBottom: "1px solid #e2e8f0" }}>
                       {renderLeftLabel(`ctx_${cKey}`, `Comentario ${idx + 1} Jug.`)}
-                      {visibleDates.map((f) => (
+                      {visibleDates.map((f) => {
+                        let fallbackCom = "";
+                        if (cKey === "comJugador1" && !planByDate[f]?.[cKey] && typeof window !== "undefined") {
+                          try {
+                            const rawCom = localStorage.getItem("comentarios_jugadores_v2");
+                            if (rawCom) {
+                              const arr = JSON.parse(rawCom);
+                              const match = (arr || []).find(
+                                (c: any) => normalizeDateStr(c.fecha) === f && (c.jugador_id === jugador.id || c.jugador === jugador.apodo || c.jugador === jugador.nombre)
+                              );
+                              if (match?.comentario) fallbackCom = match.comentario;
+                            }
+                          } catch {}
+                        }
+                        return (
                         <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
                           <input
                             type="text"
                             placeholder="..."
-                            value={planByDate[f]?.[cKey] || ""}
+                            value={planByDate[f]?.[cKey] || fallbackCom}
                             onChange={(e) => updateDayPlan(f, cKey, e.target.value)}
                             style={{ width: "100%", border: "none", background: "transparent", fontSize: "9.5px", textAlign: "center", outline: "none", color: "#334155" }}
                           />
                         </td>
-                      ))}
+                        );
+                      })}
                       {showTotalCol && <td style={{ background: "#f8fafc" }} />}
                     </tr>
                   ) : null
