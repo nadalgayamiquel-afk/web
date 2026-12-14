@@ -142,6 +142,10 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
     });
   };
 
+  const [planDays, setPlanDays] = useState<any[]>([]);
+  const [gymSessions, setGymSessions] = useState<any[]>([]);
+  const [wellnessList, setWellnessList] = useState<any[]>([]);
+
   const mergedPlanDays = useMemo(() => {
     const map = new Map<string, any>();
     (planDays || []).forEach((d: any) => {
@@ -154,9 +158,6 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
     });
     return Array.from(map.values());
   }, [planDays, sesionesDia]);
-  const [planDays, setPlanDays] = useState<any[]>([]);
-  const [gymSessions, setGymSessions] = useState<any[]>([]);
-  const [wellnessList, setWellnessList] = useState<any[]>([]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
