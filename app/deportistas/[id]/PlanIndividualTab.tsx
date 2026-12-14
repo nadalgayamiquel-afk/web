@@ -50,6 +50,21 @@ function getMetricVal(metricas: any, key: string): number {
 
 export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndividualTabProps) {
   const [viewMode, setViewMode] = useState<"microciclo" | "mesociclo" | "temporada">("microciclo");
+  const [rangeStart, setRangeStart] = useState<string>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 6);
+    return d.toISOString().slice(0, 10);
+  });
+  const [rangeEnd, setRangeEnd] = useState<string>(() => new Date().toISOString().slice(0, 10));
+
+  const applyViewMode = (m: "microciclo" | "mesociclo" | "temporada") => {
+    setViewMode(m);
+    const end = new Date();
+    const start = new Date();
+    start.setDate(end.getDate() - (m === "microciclo" ? 6 : m === "mesociclo" ? 27 : 119));
+    setRangeStart(start.toISOString().slice(0, 10));
+    setRangeEnd(end.toISOString().slice(0, 10));
+  };
   const [showSubjetivas, setShowSubjetivas] = useState<boolean>(false);
   const [showMetricPicker, setShowMetricPicker] = useState<boolean>(false);
   const [expandedGymDate, setExpandedGymDate] = useState<string | null>(null);
@@ -127,18 +142,21 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
     } catch {}
   }, []);
 
-  // Fechas en el eje X (de izquierda a derecha)
+  // Fechas en el eje X (de izquierda a derecha) según tramo elegido
   const visibleDates = useMemo(() => {
-    const today = new Date();
-    const count = viewMode === "microciclo" ? 7 : viewMode === "mesociclo" ? 21 : 45;
     const arr: string[] = [];
-    for (let i = count - 1; i >= 0; i--) {
-      const d = new Date(today);
-      d.setDate(today.getDate() - i);
-      arr.push(d.toISOString().slice(0, 10));
+    const s = new Date((rangeStart || "2026-12-01") + "T12:00:00");
+    const e = new Date((rangeEnd || "2026-12-14") + "T12:00:00");
+    if (isNaN(s.getTime()) || isNaN(e.getTime()) || s > e) return [];
+    const cur = new Date(s);
+    let guard = 0;
+    while (cur <= e && guard < 180) {
+      arr.push(cur.toISOString().slice(0, 10));
+      cur.setDate(cur.getDate() + 1);
+      guard++;
     }
     return arr;
-  }, [viewMode]);
+  }, [rangeStart, rangeEnd]);
 
   const playerGpsByDate = useMemo(() => {
     const map: Record<string, any[]> = {};
@@ -237,12 +255,28 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: "4px", background: "rgba(255,255,255,0.12)", borderRadius: "6px", padding: "3px 7px", fontSize: "10.5px" }}>
+              <span>Tramo:</span>
+              <input
+                type="date"
+                value={rangeStart}
+                onChange={(e) => setRangeStart(e.target.value)}
+                style={{ background: "transparent", border: "none", color: "#ffffff", fontSize: "10.5px", fontWeight: 700, outline: "none" }}
+              />
+              <span>→</span>
+              <input
+                type="date"
+                value={rangeEnd}
+                onChange={(e) => setRangeEnd(e.target.value)}
+                style={{ background: "transparent", border: "none", color: "#ffffff", fontSize: "10.5px", fontWeight: 700, outline: "none" }}
+              />
+            </div>
             <div style={{ display: "inline-flex", background: "rgba(255,255,255,0.12)", borderRadius: "6px", padding: "2px" }}>
               {(["microciclo", "mesociclo", "temporada"] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
-                  onClick={() => setViewMode(m)}
+                  onClick={() => applyViewMode(m)}
                   style={{
                     padding: "3px 9px",
                     borderRadius: "5px",
@@ -329,7 +363,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
 
       {/* MATRIZ HORIZONTAL ESTILO PLANIFICACIÓN (EJE X = FECHAS, EJE Y = APARTADOS PLEGABLES) */}
       <div style={{ background: "#ffffff", borderRadius: "10px", border: "1px solid #cbd5e1", overflowX: "auto", boxShadow: "0 2px 6px rgba(0,0,0,0.04)" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed" }}>
+        <table style={{ width: "max-content", minWidth: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr style={{ background: "#1e3a8a", color: "#ffffff" }}>
               <th style={{ ...stickyLeftStyle, background: "#0f172a", color: "#ffffff", borderBottom: "2px solid #334155" }}>
@@ -349,7 +383,8 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
                       textAlign: "center",
                       fontSize: "10px",
                       fontWeight: 800,
-                      minWidth: "92px",
+                      minWidth: "105px",
+                      width: "105px",
                       borderRight: "1px solid #334155",
                       borderBottom: "2px solid #334155",
                       background: isMD ? "#991b1b" : "#1e3a8a",
