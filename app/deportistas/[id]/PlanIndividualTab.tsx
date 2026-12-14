@@ -78,6 +78,21 @@ function getMetricVal(metricas: any, key: string): number {
       return parseNum(metricas[c]);
     }
   }
+  const mKeys = Object.keys(metricas);
+  const findKey = (pred: (kLow: string) => boolean) => mKeys.find((k) => pred(k.toLowerCase()));
+  let matchedKey: string | undefined;
+  if (key.includes("19,8") || key.includes("19.8")) {
+    matchedKey = findKey((k) => k.includes("19,8") || k.includes("19.8"));
+  } else if (key.toLowerCase().includes("acc+dec")) {
+    matchedKey = findKey((k) => k.includes("acc") && k.includes("dec"));
+  } else if (key.toLowerCase().includes("sprint")) {
+    matchedKey = findKey((k) => k.includes("sprint") && !k.includes("dist"));
+  } else if (key.toLowerCase().includes("vel")) {
+    matchedKey = findKey((k) => (k.includes("vel") || k.includes("speed")) && k.includes("max"));
+  }
+  if (matchedKey && metricas[matchedKey] !== undefined && metricas[matchedKey] !== null && metricas[matchedKey] !== "") {
+    return parseNum(metricas[matchedKey]);
+  }
   return 0;
 }
 
