@@ -87,6 +87,8 @@ function getMetricVal(metricas: any, key: string): number {
     matchedKey = findKey((k) => (k.includes("acc") && k.includes("dec")) || (k.includes("acel") && k.includes("desacel")));
   } else if (key.toLowerCase().includes("sprint")) {
     matchedKey = findKey((k) => k.includes("sprint") && !k.includes("dist"));
+  } else if (key.includes("24")) {
+    matchedKey = findKey((k) => k.includes("24") && (k.includes("dist") || k.includes("sprint") || k.includes("m")));
   } else if (key.toLowerCase().includes("vel")) {
     matchedKey = findKey((k) => (k.includes("vel") || k.includes("speed")) && k.includes("max"));
   }
