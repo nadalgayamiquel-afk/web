@@ -575,7 +575,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                   <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
                     {renderLeftLabel("ctx_disp", "Disponibilidad")}
                     {visibleDates.map((f) => {
-                      const rawDisp = (estadoDiario as Record<string, string>)?.[`${f}_${jugador.id}`] || null;
+                      const rawDisp = (estadoDiario as Record<string, string>)?.[`${jugador.id}_${f}`] || null;
                       const info = rawDisp ? getDisponibilidadInfo(rawDisp) : null;
                       const hasGps = Boolean(playerGpsByDate[f]?.length);
                       const dispBg = info ? info.bg : !jugador.activo ? "#fee2e2" : hasGps ? "#dcfce7" : "#f1f5f9";
