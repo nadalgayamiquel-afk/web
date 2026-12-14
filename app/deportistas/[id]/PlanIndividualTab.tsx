@@ -721,18 +721,30 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
             </tr>
             {openSections.externa && (
               <>
-                <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  <td style={stickyLeftStyle}>Ejercicios / Tareas</td>
-                  {visibleDates.map((f) => {
-                    const rows = playerGpsByDate[f] || [];
-                    const tareas = Array.from(new Set(rows.map((r: any) => String(r.tarea || "").trim()).filter(Boolean)));
-                    return (
-                      <td key={f} style={{ padding: "3px 4px", fontSize: "9.5px", textAlign: "center", borderRight: "1px solid #e2e8f0", color: "#475569" }}>
-                        {tareas.length > 0 ? tareas.join(", ") : "-"}
-                      </td>
-                    );
-                  })}
-                </tr>
+                {!hiddenRows["ext_tareas"] && (
+                  <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+                    {renderLeftLabel("ext_tareas", "Tareas")}
+                    {visibleDates.map((f) => {
+                      const rows = playerGpsByDate[f] || [];
+                      const tareas = Array.from(
+                        new Set(
+                          rows
+                            .map((r: any) => String(r.tarea || r.metricas?.Tarea || r.metricas?.tarea || "").trim())
+                            .filter((t: string) => {
+                              const low = t.toLowerCase();
+                              return Boolean(t) && low !== "total" && low !== "session" && low !== "sesión" && low !== "full";
+                            })
+                        )
+                      );
+                      return (
+                        <td key={f} style={{ padding: "3px 4px", fontSize: "9.5px", textAlign: "center", borderRight: "1px solid #e2e8f0", color: "#475569" }}>
+                          {tareas.length > 0 ? tareas.join(", ") : "-"}
+                        </td>
+                      );
+                    })}
+                    {showTotalCol && <td style={{ background: "#eff6ff" }} />}
+                  </tr>
+                )}
                 {favMetrics.map((m) => {
                   const totalMetric = visibleDates.reduce((sumAcc, f) => {
                     const rows = playerGpsByDate[f] || [];
