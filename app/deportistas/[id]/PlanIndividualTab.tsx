@@ -610,15 +610,18 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                       {renderLeftLabel(`ctx_${cKey}`, `Comentario ${idx + 1} Jug.`)}
                       {visibleDates.map((f) => {
                         let fallbackCom = "";
-                        if (cKey === "comJugador1" && !planByDate[f]?.[cKey] && typeof window !== "undefined") {
+                        if (!planByDate[f]?.[cKey] && typeof window !== "undefined") {
                           try {
                             const rawCom = localStorage.getItem("comentarios_jugadores_v2");
                             if (rawCom) {
                               const arr = JSON.parse(rawCom);
-                              const match = (arr || []).find(
+                              const matches = (arr || []).filter(
                                 (c: any) => normalizeDateStr(c.fecha) === f && (c.jugador_id === jugador.id || c.jugador === jugador.apodo || c.jugador === jugador.nombre)
                               );
-                              if (match?.comentario) fallbackCom = match.comentario;
+                              const match = matches[idx];
+                              if (match?.comentario) {
+                                fallbackCom = match.tipo ? `${match.tipo}: ${match.comentario}` : match.comentario;
+                              }
                             }
                           } catch {}
                         }
