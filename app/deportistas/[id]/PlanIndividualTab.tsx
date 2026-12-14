@@ -99,6 +99,42 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
     interna: true,
   });
 
+  const [hiddenRows, setHiddenRows] = useState<Record<string, boolean>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const saved = localStorage.getItem(`plan_ind_hidden_rows_${jugador.id}`);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(`plan_ind_hidden_rows_${jugador.id}`, JSON.stringify(hiddenRows));
+    } catch {}
+  }, [hiddenRows, jugador.id]);
+
+  const hideRow = (key: string) => setHiddenRows((prev) => ({ ...prev, [key]: true }));
+  const hiddenCount = Object.values(hiddenRows).filter(Boolean).length;
+
+  const renderLeftLabel = (rowKey: string, label: string) => (
+    <td style={stickyLeftStyle}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "2px" }}>
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
+        <button
+          type="button"
+          className="no-print-plan"
+          onClick={() => hideRow(rowKey)}
+          title={`Ocultar fila ${label}`}
+          style={{ border: "none", background: "transparent", color: "#94a3b8", fontSize: "9px", cursor: "pointer", padding: "0 2px", lineHeight: 1 }}
+        >
+          ✕
+        </button>
+      </div>
+    </td>
+  );
+
   const toggleSection = (key: string) =>
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
 
@@ -406,6 +442,18 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                     <input type="checkbox" checked={showTotalCol} onChange={(e) => setShowTotalCol(e.target.checked)} />
                     Σ Mostrar columna Total
                   </label>
+                  {hiddenCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHiddenRows({});
+                        setShowMoreMenu(false);
+                      }}
+                      style={{ padding: "5px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", background: "#f8fafc", color: "#334155", fontWeight: 700, cursor: "pointer", textAlign: "left" }}
+                    >
+                      👁️ Mostrar filas ocultas ({hiddenCount})
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -502,68 +550,76 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
             </tr>
             {openSections.contexto && (
               <>
-                <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  <td style={stickyLeftStyle}>Sesión</td>
-                  {visibleDates.map((f) => {
-                    const pDay = mergedPlanDays.find((d: any) => normalizeDateStr(d.fecha) === f);
-                    const mdLabel = pDay?.md || "-";
-                    const isMd = String(mdLabel).toUpperCase() === "MD" || Boolean(pDay?.rival);
-                    const escudo = isMd && pDay?.rival ? findRivalEscudoUrl(pDay.rival, getStoredRivales() as any) : null;
-                    return (
-                      <td key={f} style={{ padding: "3px 4px", fontSize: "10px", textAlign: "center", borderRight: "1px solid #e2e8f0", color: isMd ? "#991b1b" : "#1e3a8a", fontWeight: 800 }}>
-                        <div style={{ display: "inline-flex", alignItems: "center", gap: "4px", justifyContent: "center" }}>
-                          <span>{mdLabel}</span>
-                          {escudo && <img src={escudo} alt={pDay?.rival || "Rival"} title={pDay?.rival || ""} style={{ width: "16px", height: "16px", objectFit: "contain" }} />}
-                        </div>
-                      </td>
-                    );
-                  })}
-                  {showTotalCol && <td style={{ background: "#f8fafc" }} />}
-                </tr>
-                <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  <td style={stickyLeftStyle}>Disponibilidad</td>
-                  {visibleDates.map((f) => {
-                    const hasGps = Boolean(playerGpsByDate[f]?.length);
-                    const dispBg = !jugador.activo ? "#fee2e2" : hasGps ? "#dcfce7" : "#f1f5f9";
-                    const dispColor = !jugador.activo ? "#991b1b" : hasGps ? "#166534" : "#64748b";
-                    const dispText = !jugador.activo ? "Baja" : hasGps ? "Disponible" : "-";
-                    return (
-                      <td key={f} style={{ padding: "3px 4px", fontSize: "10px", textAlign: "center", borderRight: "1px solid #e2e8f0", background: dispBg, color: dispColor, fontWeight: 800 }}>
-                        {dispText}
-                      </td>
-                    );
-                  })}
-                  {showTotalCol && <td style={{ background: "#f8fafc" }} />}
-                </tr>
-                <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  <td style={stickyLeftStyle}>Comentario Eq.</td>
-                  {visibleDates.map((f) => {
-                    const pDay = mergedPlanDays.find((d: any) => normalizeDateStr(d.fecha) === f);
-                    return (
-                      <td key={f} style={{ padding: "3px 4px", fontSize: "9.5px", textAlign: "center", borderRight: "1px solid #e2e8f0", color: "#64748b" }}>
-                        {pDay?.comentario || "-"}
-                      </td>
-                    );
-                  })}
-                  {showTotalCol && <td style={{ background: "#f8fafc" }} />}
-                </tr>
-                {(["comJugador1", "comJugador2"] as const).map((cKey, idx) => (
-                  <tr key={cKey} style={{ borderBottom: "1px solid #e2e8f0" }}>
-                    <td style={stickyLeftStyle}>Comentario {idx + 1} Jug.</td>
-                    {visibleDates.map((f) => (
-                      <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
-                        <input
-                          type="text"
-                          placeholder="..."
-                          value={planByDate[f]?.[cKey] || ""}
-                          onChange={(e) => updateDayPlan(f, cKey, e.target.value)}
-                          style={{ width: "100%", border: "none", background: "transparent", fontSize: "9.5px", textAlign: "center", outline: "none", color: "#334155" }}
-                        />
-                      </td>
-                    ))}
+                {!hiddenRows["ctx_sesion"] && (
+                  <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+                    {renderLeftLabel("ctx_sesion", "Sesión")}
+                    {visibleDates.map((f) => {
+                      const pDay = mergedPlanDays.find((d: any) => normalizeDateStr(d.fecha) === f);
+                      const mdLabel = pDay?.md || "-";
+                      const isMd = String(mdLabel).toUpperCase() === "MD" || Boolean(pDay?.rival);
+                      const escudo = isMd && pDay?.rival ? findRivalEscudoUrl(pDay.rival, getStoredRivales() as any) : null;
+                      return (
+                        <td key={f} style={{ padding: "3px 4px", fontSize: "10px", textAlign: "center", borderRight: "1px solid #e2e8f0", color: isMd ? "#991b1b" : "#1e3a8a", fontWeight: 800 }}>
+                          <div style={{ display: "inline-flex", alignItems: "center", gap: "4px", justifyContent: "center" }}>
+                            <span>{mdLabel}</span>
+                            {escudo && <img src={escudo} alt={pDay?.rival || "Rival"} title={pDay?.rival || ""} style={{ width: "16px", height: "16px", objectFit: "contain" }} />}
+                          </div>
+                        </td>
+                      );
+                    })}
                     {showTotalCol && <td style={{ background: "#f8fafc" }} />}
                   </tr>
-                ))}
+                )}
+                {!hiddenRows["ctx_disp"] && (
+                  <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+                    {renderLeftLabel("ctx_disp", "Disponibilidad")}
+                    {visibleDates.map((f) => {
+                      const hasGps = Boolean(playerGpsByDate[f]?.length);
+                      const dispBg = !jugador.activo ? "#fee2e2" : hasGps ? "#dcfce7" : "#f1f5f9";
+                      const dispColor = !jugador.activo ? "#991b1b" : hasGps ? "#166534" : "#64748b";
+                      const dispText = !jugador.activo ? "Baja" : hasGps ? "Disponible" : "-";
+                      return (
+                        <td key={f} style={{ padding: "3px 4px", fontSize: "10px", textAlign: "center", borderRight: "1px solid #e2e8f0", background: dispBg, color: dispColor, fontWeight: 800 }}>
+                          {dispText}
+                        </td>
+                      );
+                    })}
+                    {showTotalCol && <td style={{ background: "#f8fafc" }} />}
+                  </tr>
+                )}
+                {!hiddenRows["ctx_com_eq"] && (
+                  <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+                    {renderLeftLabel("ctx_com_eq", "Comentario Eq.")}
+                    {visibleDates.map((f) => {
+                      const pDay = mergedPlanDays.find((d: any) => normalizeDateStr(d.fecha) === f);
+                      return (
+                        <td key={f} style={{ padding: "3px 4px", fontSize: "9.5px", textAlign: "center", borderRight: "1px solid #e2e8f0", color: "#64748b" }}>
+                          {pDay?.comentario || "-"}
+                        </td>
+                      );
+                    })}
+                    {showTotalCol && <td style={{ background: "#f8fafc" }} />}
+                  </tr>
+                )}
+                {(["comJugador1", "comJugador2"] as const).map((cKey, idx) =>
+                  !hiddenRows[`ctx_${cKey}`] ? (
+                    <tr key={cKey} style={{ borderBottom: "1px solid #e2e8f0" }}>
+                      {renderLeftLabel(`ctx_${cKey}`, `Comentario ${idx + 1} Jug.`)}
+                      {visibleDates.map((f) => (
+                        <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
+                          <input
+                            type="text"
+                            placeholder="..."
+                            value={planByDate[f]?.[cKey] || ""}
+                            onChange={(e) => updateDayPlan(f, cKey, e.target.value)}
+                            style={{ width: "100%", border: "none", background: "transparent", fontSize: "9.5px", textAlign: "center", outline: "none", color: "#334155" }}
+                          />
+                        </td>
+                      ))}
+                      {showTotalCol && <td style={{ background: "#f8fafc" }} />}
+                    </tr>
+                  ) : null
+                )}
               </>
             )}
 
