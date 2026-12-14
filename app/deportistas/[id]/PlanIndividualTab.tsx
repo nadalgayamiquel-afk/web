@@ -819,6 +819,20 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                   })}
                   {showTotalCol && <td style={{ background: "#fef2f2", textAlign: "center", fontSize: "10px", color: "#991b1b", fontWeight: 700 }}>-</td>}
                 </tr>
+                {!hiddenRows["int_com_w"] && (
+                  <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+                    {renderLeftLabel("int_com_w", "Com. Wellness")}
+                    {visibleDates.map((f) => {
+                      const w = playerWellnessByDate[f];
+                      return (
+                        <td key={f} style={{ padding: "3px 4px", fontSize: "9.5px", textAlign: "center", borderRight: "1px solid #e2e8f0", color: w?.comentario ? "#334155" : "#cbd5e1" }}>
+                          {w?.comentario || w?.observaciones || "-"}
+                        </td>
+                      );
+                    })}
+                    {showTotalCol && <td style={{ background: "#fef2f2" }} />}
+                  </tr>
+                )}
                 {(["z4Min", "z5Min"] as const).map((zKey) => {
                   const totalZ = visibleDates.reduce((acc, f) => acc + (parseFloat(String(planByDate[f]?.[zKey] || "0")) || 0), 0);
                   return (
