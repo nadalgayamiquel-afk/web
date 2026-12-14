@@ -578,8 +578,8 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                       const rawDisp = (estadoDiario as Record<string, string>)?.[`${jugador.id}_${f}`] || null;
                       const info = rawDisp ? getDisponibilidadInfo(rawDisp) : null;
                       const hasGps = Boolean(playerGpsByDate[f]?.length);
-                      const dispBg = info ? info.bg : !jugador.activo ? "#fee2e2" : hasGps ? "#dcfce7" : "#f1f5f9";
-                      const dispColor = info ? info.color : !jugador.activo ? "#991b1b" : hasGps ? "#166534" : "#64748b";
+                      const dispBg = info ? info.color : !jugador.activo ? "#fee2e2" : hasGps ? "#dcfce7" : "#f1f5f9";
+                      const dispColor = info ? info.textColor : !jugador.activo ? "#991b1b" : hasGps ? "#166534" : "#64748b";
                       const dispText = rawDisp ? String(rawDisp).toUpperCase() : !jugador.activo ? "B" : hasGps ? "D" : "-";
                       return (
                         <td key={f} style={{ padding: "3px 4px", fontSize: "10px", textAlign: "center", borderRight: "1px solid #e2e8f0", background: dispBg, color: dispColor, fontWeight: 800 }}>
