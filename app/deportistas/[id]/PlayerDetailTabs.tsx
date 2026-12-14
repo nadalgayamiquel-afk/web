@@ -14,6 +14,7 @@ import {
   CompetitiveProfilePlayer,
 } from "../../lib/competitiveProfile";
 import { useRouter } from "next/navigation";
+import PlanIndividualTab from "./PlanIndividualTab";
 import {
   MicrocycleType,
   MICROCICLE_TYPE_CONFIG,
@@ -2739,6 +2740,24 @@ export default function PlayerDetailTabs({
         >
           Datos Físicos y Tests
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("plan_individual")}
+          style={{
+            padding: "8px 16px",
+            borderRadius: "8px",
+            border: "none",
+            background: activeTab === "plan_individual" ? "#1e3a8a" : "transparent",
+            color: activeTab === "plan_individual" ? "#ffffff" : "#475569",
+            fontWeight: 700,
+            fontSize: "13px",
+            cursor: "pointer",
+            boxShadow: activeTab === "plan_individual" ? "0 1px 4px rgba(30,58,138,0.2)" : "none",
+            transition: "all 0.15s",
+          }}
+        >
+          📋 Plan Individual
+        </button>
 
         <button
           type="button"
@@ -3199,6 +3218,10 @@ export default function PlayerDetailTabs({
       )}
 
       {/* PESTAÑA 4: DATOS FÍSICOS Y TESTS (GPS ARRIBA, GRÁFICO PESO vs PLIEGUES ABAJO) */}
+      {activeTab === "plan_individual" && (
+        <PlanIndividualTab jugador={jugador} gpsRecords={gpsRecords} />
+      )}
+
       {activeTab === "fisicos_tests" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
           {/* ZONAS DE FRECUENCIA CARDÍACA (SINCRONIZADO CON CARGAS → FC) */}
