@@ -23,6 +23,7 @@ interface PlanIndividualTabProps {
   bbddRows?: any[];
   sesionesDia?: any[];
   estadoDiario?: Record<string, string>;
+  sheetTareasMap?: Record<string, string[]>;
 }
 
 const DEFAULT_FAV_METRICS = [
@@ -57,7 +58,7 @@ function getMetricVal(metricas: any, key: string): number {
   return 0;
 }
 
-export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDia = [], estadoDiario = {} }: PlanIndividualTabProps) {
+export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDia = [], estadoDiario = {}, sheetTareasMap = {} }: PlanIndividualTabProps) {
   const toLocalYMD = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -754,6 +755,15 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                     {visibleDates.map((f) => {
                       const rows = playerGpsByDate[f] || [];
                       const tareasList: string[] = [];
+                      const pApodo = String(jugador.apodo || "").trim().toLowerCase();
+                      const pNombre = String(jugador.nombre || "").trim().toLowerCase();
+                      Object.entries(sheetTareasMap || {}).forEach(([k, arr]) => {
+                        if (!k.startsWith(`${f}_`)) return;
+                        const kName = k.slice(f.length + 1);
+                        if ((pApodo && kName.includes(pApodo)) || (pNombre && (kName.includes(pNombre) || pNombre.includes(kName)))) {
+                          (arr || []).forEach((t) => tareasList.push(t));
+                        }
+                      });
                       rows.forEach((r: any) => {
                         const direct = String(r.tarea || r.metricas?.Tarea || r.metricas?.tarea || "").trim();
                         if (direct) tareasList.push(direct);

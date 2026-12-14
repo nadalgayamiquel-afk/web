@@ -1218,6 +1218,75 @@ export async function syncGpsDatabaseWeb() {
   }
 }
 
+export async function getGpsTareasFromSheet(): Promise<Record<string, string[]>> {
+  const result: Record<string, string[]> = {};
+  try {
+    const activeClub = clubKeyword(await getActiveClubName());
+    if (activeClub && activeClub !== "europa") return result;
+    const url = "https://docs.google.com/spreadsheets/d/1Q_jYilNR1KQk3YSmugbYXbeW8xdWUqQlWtcDJ2Np9JA/export?format=csv&gid=0";
+    const resp = await fetch(url, { cache: "no-store" });
+    if (!resp.ok) return result;
+    const csvText = await resp.text();
+    const lines = csvText.split(/\r?\n/).filter((l) => l.trim());
+    if (lines.length < 2) return result;
+
+    const parseCsvLine = (line: string): string[] => {
+      const out: string[] = [];
+      let cur = "";
+      let inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQ = !inQ;
+        } else if (ch === "," && !inQ) {
+          out.push(cur.trim());
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      out.push(cur.trim());
+      return out;
+    };
+
+    const toIso = (raw: string): string => {
+      const s = raw.trim().split(" ")[0].split("T")[0];
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const parts = s.split(/[\/\-\.]/);
+      if (parts.length === 3) {
+        const p1 = parseInt(parts[0], 10);
+        const p2 = parseInt(parts[1], 10);
+        let p3 = parseInt(parts[2], 10);
+        if (p3 < 100) p3 += 2000;
+        if (p3 > 2000) {
+          if (p1 > 12) return `${p3}-${String(p2).padStart(2, "0")}-${String(p1).padStart(2, "0")}`;
+          if (p2 > 12) return `${p3}-${String(p1).padStart(2, "0")}-${String(p2).padStart(2, "0")}`;
+          return `${p3}-${String(p2).padStart(2, "0")}-${String(p1).padStart(2, "0")}`;
+        }
+      }
+      return "";
+    };
+
+    for (let i = 1; i < lines.length; i++) {
+      const cols = parseCsvLine(lines[i]);
+      const tarea = (cols[8] || "").trim();
+      const rawFecha = (cols[9] || "").trim();
+      const jugador = (cols[12] || "").trim();
+      if (!tarea || !rawFecha || !jugador) continue;
+      const tLow = tarea.toLowerCase();
+      if (tLow === "total" || tLow === "session" || tLow === "sesión" || tLow === "full") continue;
+      const iso = toIso(rawFecha);
+      if (!iso) continue;
+      const key = `${iso}_${jugador.toLowerCase()}`;
+      if (!result[key]) result[key] = [];
+      if (!result[key].includes(tarea)) result[key].push(tarea);
+    }
+  } catch (err) {
+    console.warn("getGpsTareasFromSheet error:", err);
+  }
+  return result;
+}
+
 export async function parseAndSaveGpsCsv(csvContent: string, fileName: string = "") {
   try {
     const lines = csvContent.split(/\r?\n/).filter((l: string) => l.trim().length > 0);

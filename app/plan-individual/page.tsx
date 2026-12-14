@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { getActiveJugadores, getAllGpsDatos, getSesionesDiaRange, getEstadoDiarioConFechas } from "@/app/actions";
+import { getActiveJugadores, getAllGpsDatos, getSesionesDiaRange, getEstadoDiarioConFechas, getGpsTareasFromSheet } from "@/app/actions";
 import PlanIndividualTab from "@/app/deportistas/[id]/PlanIndividualTab";
 
 export default function PlanIndividualPage() {
@@ -11,6 +11,7 @@ export default function PlanIndividualPage() {
   const [gpsRecords, setGpsRecords] = useState<any[]>([]);
   const [sesionesDia, setSesionesDia] = useState<any[]>([]);
   const [estadoDiario, setEstadoDiario] = useState<Record<string, string>>({});
+  const [sheetTareasMap, setSheetTareasMap] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
@@ -19,8 +20,9 @@ export default function PlanIndividualPage() {
       getAllGpsDatos(),
       getSesionesDiaRange("2025-07-01", "2027-07-01"),
       getEstadoDiarioConFechas(),
+      getGpsTareasFromSheet(),
     ])
-      .then(([jList, gList, sList, eMap]) => {
+      .then(([jList, gList, sList, eMap, tMap]) => {
         const list = Array.isArray(jList) ? jList : [];
         setJugadores(list);
         if (list.length > 0) {
@@ -34,6 +36,7 @@ export default function PlanIndividualPage() {
         setGpsRecords(Array.isArray(gList) ? gList : []);
         setSesionesDia(Array.isArray(sList) ? sList : []);
         setEstadoDiario(eMap && typeof eMap === "object" ? eMap : {});
+        setSheetTareasMap(tMap && typeof tMap === "object" ? tMap : {});
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -77,7 +80,7 @@ export default function PlanIndividualPage() {
             Cargando datos del deportista...
           </div>
         ) : activeJugador ? (
-          <PlanIndividualTab jugador={activeJugador} gpsRecords={gpsRecords} sesionesDia={sesionesDia} estadoDiario={estadoDiario} />
+          <PlanIndividualTab jugador={activeJugador} gpsRecords={gpsRecords} sesionesDia={sesionesDia} estadoDiario={estadoDiario} sheetTareasMap={sheetTareasMap} />
         ) : (
           <div style={{ padding: "40px", textAlign: "center", color: "#64748b", fontWeight: 700 }}>
             No hay deportistas activos para el equipo seleccionado.
