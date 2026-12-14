@@ -606,8 +606,10 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                                 normalizeDateStr(c.fecha) === f &&
                                 (c.jugadorId === "TEAM" || c.jugador_id === "TEAM" || c.jugador === "TEAM")
                             );
-                            if (tMatch?.comentario) {
-                              teamCom = tMatch.tipo ? `${tMatch.tipo}: ${tMatch.comentario}` : tMatch.comentario;
+                            const tTxt = tMatch?.comentario || tMatch?.texto || tMatch?.text;
+                            if (tTxt) {
+                              const tTipo = tMatch.tipo || tMatch.categoria;
+                              teamCom = tTipo ? `${tTipo}: ${tTxt}` : tTxt;
                             }
                           }
                         } catch {}
@@ -643,7 +645,8 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                                       c.jugadorNombre === jugador.apodo ||
                                       c.jugadorNombre === jugador.nombre)
                                 )
-                                .map((c: any) => ({ tipo: c.tipo, comentario: c.comentario }));
+                                .map((c: any) => ({ tipo: c.tipo || c.categoria, comentario: c.comentario || c.texto || c.text || "" }))
+                                .filter((c: any) => Boolean(c.comentario));
                               const wCom = playerWellnessByDate[f]?.comentario || playerWellnessByDate[f]?.observaciones;
                               if (wCom && String(wCom).trim()) {
                                 matches.push({ tipo: "WEL", comentario: String(wCom).trim() });
