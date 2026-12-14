@@ -575,8 +575,12 @@ export async function syncGoogleSheetGpsData() {
     const fs = require("fs");
     const path = require("path");
 
-    // Obtener URL configurada para GPS desde BBDD o archivo o usar la por defecto
-    let sheetUrl = "https://docs.google.com/spreadsheets/d/1Q_jYilNR1KQk3YSmugbYXbeW8xdWUqQlWtcDJ2Np9JA/export?format=csv&gid=0";
+    const activeClub = clubKeyword(await getActiveClubName());
+    // Obtener URL configurada para GPS desde BBDD o archivo o usar la por defecto (solo para CE Europa)
+    let sheetUrl =
+      !activeClub || activeClub === "europa"
+        ? "https://docs.google.com/spreadsheets/d/1Q_jYilNR1KQk3YSmugbYXbeW8xdWUqQlWtcDJ2Np9JA/export?format=csv&gid=0"
+        : "";
     try {
       const extLinks = await getExternalLinksBBDD();
       if (extLinks?.gps?.url) {
