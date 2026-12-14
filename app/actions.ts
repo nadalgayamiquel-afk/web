@@ -1120,7 +1120,7 @@ export async function syncGoogleSheetGpsData() {
 
         const tareasSet = new Set<string>();
         rows.forEach((rw: any) => {
-          const tVal = String(Array.isArray(rw) ? (rw[8] || "") : (rw.tarea || rw.Tarea || "")).trim();
+          const tVal = String(getRowCol(rw, ["tarea", "drill", "task", "ejercicio"], 8) || "").trim();
           const low = tVal.toLowerCase();
           if (tVal && low !== "total" && low !== "session" && low !== "sesión" && low !== "full") {
             tareasSet.add(tVal);
