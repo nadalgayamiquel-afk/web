@@ -49,19 +49,32 @@ function getMetricVal(metricas: any, key: string): number {
 }
 
 export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndividualTabProps) {
+  const getMondaySunday = () => {
+    const now = new Date();
+    const day = now.getDay(); // 0=Dom, 1=Lun, ...
+    const diffToMon = day === 0 ? -6 : 1 - day;
+    const mon = new Date(now);
+    mon.setDate(now.getDate() + diffToMon);
+    const sun = new Date(mon);
+    sun.setDate(mon.getDate() + 6);
+    return { mon: mon.toISOString().slice(0, 10), sun: sun.toISOString().slice(0, 10) };
+  };
+
   const [viewMode, setViewMode] = useState<"microciclo" | "mesociclo" | "temporada">("microciclo");
-  const [rangeStart, setRangeStart] = useState<string>(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 6);
-    return d.toISOString().slice(0, 10);
-  });
-  const [rangeEnd, setRangeEnd] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [rangeStart, setRangeStart] = useState<string>(() => getMondaySunday().mon);
+  const [rangeEnd, setRangeEnd] = useState<string>(() => getMondaySunday().sun);
 
   const applyViewMode = (m: "microciclo" | "mesociclo" | "temporada") => {
     setViewMode(m);
+    if (m === "microciclo") {
+      const { mon, sun } = getMondaySunday();
+      setRangeStart(mon);
+      setRangeEnd(sun);
+      return;
+    }
     const end = new Date();
     const start = new Date();
-    start.setDate(end.getDate() - (m === "microciclo" ? 6 : m === "mesociclo" ? 27 : 119));
+    start.setDate(end.getDate() - (m === "mesociclo" ? 27 : 119));
     setRangeStart(start.toISOString().slice(0, 10));
     setRangeEnd(end.toISOString().slice(0, 10));
   };
