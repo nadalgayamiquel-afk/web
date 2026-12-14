@@ -595,9 +595,26 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                     {renderLeftLabel("ctx_com_eq", "Comentario Eq.")}
                     {visibleDates.map((f) => {
                       const pDay = mergedPlanDays.find((d: any) => normalizeDateStr(d.fecha) === f);
+                      let teamCom = pDay?.comentario || "";
+                      if (!teamCom && typeof window !== "undefined") {
+                        try {
+                          const rawCom = localStorage.getItem("comentarios_jugadores_v2");
+                          if (rawCom) {
+                            const arr = JSON.parse(rawCom);
+                            const tMatch = (arr || []).find(
+                              (c: any) =>
+                                normalizeDateStr(c.fecha) === f &&
+                                (c.jugadorId === "TEAM" || c.jugador_id === "TEAM" || c.jugador === "TEAM")
+                            );
+                            if (tMatch?.comentario) {
+                              teamCom = tMatch.tipo ? `${tMatch.tipo}: ${tMatch.comentario}` : tMatch.comentario;
+                            }
+                          }
+                        } catch {}
+                      }
                       return (
                         <td key={f} style={{ padding: "3px 4px", fontSize: "9.5px", textAlign: "center", borderRight: "1px solid #e2e8f0", color: "#64748b" }}>
-                          {pDay?.comentario || "-"}
+                          {teamCom || "-"}
                         </td>
                       );
                     })}
@@ -616,7 +633,16 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                             if (rawCom) {
                               const arr = JSON.parse(rawCom);
                               const matches: Array<{ tipo?: string; comentario: string }> = (arr || [])
-                                .filter((c: any) => normalizeDateStr(c.fecha) === f && (c.jugador_id === jugador.id || c.jugador === jugador.apodo || c.jugador === jugador.nombre))
+                                .filter(
+                                  (c: any) =>
+                                    normalizeDateStr(c.fecha) === f &&
+                                    (c.jugadorId === jugador.id ||
+                                      c.jugador_id === jugador.id ||
+                                      c.jugador === jugador.apodo ||
+                                      c.jugador === jugador.nombre ||
+                                      c.jugadorNombre === jugador.apodo ||
+                                      c.jugadorNombre === jugador.nombre)
+                                )
                                 .map((c: any) => ({ tipo: c.tipo, comentario: c.comentario }));
                               const wCom = playerWellnessByDate[f]?.comentario || playerWellnessByDate[f]?.observaciones;
                               if (wCom && String(wCom).trim()) {
