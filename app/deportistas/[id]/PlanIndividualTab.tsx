@@ -210,8 +210,8 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
     fontSize: "10.5px",
     fontWeight: 700,
     color: "#334155",
-    minWidth: "110px",
-    maxWidth: "110px",
+    minWidth: "90px",
+    maxWidth: "90px",
     whiteSpace: "nowrap",
     overflow: "hidden",
     textOverflow: "ellipsis",
@@ -268,20 +268,19 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
-            <div style={{ display: "inline-flex", alignItems: "center", gap: "4px", background: "rgba(255,255,255,0.12)", borderRadius: "6px", padding: "3px 7px", fontSize: "10.5px" }}>
-              <span>Tramo:</span>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: "3px", background: "rgba(255,255,255,0.08)", borderRadius: "5px", padding: "2px 5px", fontSize: "9.5px", opacity: 0.85 }}>
               <input
                 type="date"
                 value={rangeStart}
                 onChange={(e) => setRangeStart(e.target.value)}
-                style={{ background: "transparent", border: "none", color: "#ffffff", fontSize: "10.5px", fontWeight: 700, outline: "none" }}
+                style={{ background: "transparent", border: "none", color: "#ffffff", fontSize: "9.5px", fontWeight: 600, outline: "none", width: "92px" }}
               />
-              <span>→</span>
+              <span>-</span>
               <input
                 type="date"
                 value={rangeEnd}
                 onChange={(e) => setRangeEnd(e.target.value)}
-                style={{ background: "transparent", border: "none", color: "#ffffff", fontSize: "10.5px", fontWeight: 700, outline: "none" }}
+                style={{ background: "transparent", border: "none", color: "#ffffff", fontSize: "9.5px", fontWeight: 600, outline: "none", width: "92px" }}
               />
             </div>
             <div style={{ display: "inline-flex", background: "rgba(255,255,255,0.12)", borderRadius: "6px", padding: "2px" }}>
