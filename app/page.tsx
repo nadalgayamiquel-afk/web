@@ -198,7 +198,7 @@ const standaloneScreens = [
   ["▦", "Índice", "/indice"], ["🏃", "Deportistas", "/deportistas"],
   ["📅", "Planificación", "/calendario"], ["📋", "Disponibilidad", "/disponibilidad"],
   ["⚡", "Cargas", "/cargas"], ["🗓️", "Calendario", "/eventos"],
-  ["⚽", "Campo", "/campo"], ["🏋️", "Gimnasio", "/gimnasio"], ["🏆", "Partidos", "/partidos"],
+  ["⚽", "Campo", "/campo"], ["🏋️", "Gimnasio", "/gimnasio"], ["🎯", "Plan Individual", "/plan-individual"], ["🏆", "Partidos", "/partidos"],
   ["📊", "Testing", "/testing"],
 ] as const;
 
