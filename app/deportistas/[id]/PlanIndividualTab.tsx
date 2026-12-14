@@ -803,72 +803,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
               </tr>
             )}
 
-            {/* 4. PLAN INDIVIDUAL (TIPO EXCEL) */}
-            <tr onClick={() => toggleSection("plan")}>
-              <td colSpan={visibleDates.length + 1} style={sectionHeaderStyle("#fef9c3", "#854d0e")}>
-                {openSections.plan ? "▼" : "▶"} 📋 PLAN INDIVIDUAL
-              </td>
-            </tr>
-            {openSections.plan && (
-              <>
-                <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  <td style={stickyLeftStyle}>Tipo Contenido</td>
-                  {visibleDates.map((f) => (
-                    <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
-                      <input
-                        type="text"
-                        placeholder="Tipo..."
-                        value={planByDate[f]?.tipoContenido || ""}
-                        onChange={(e) => updateDayPlan(f, "tipoContenido", e.target.value)}
-                        style={{ width: "100%", border: "none", background: "transparent", fontSize: "10px", fontWeight: 700, textAlign: "center", outline: "none" }}
-                      />
-                    </td>
-                  ))}
-                </tr>
-                <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  <td style={stickyLeftStyle}>Contenido</td>
-                  {visibleDates.map((f) => (
-                    <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
-                      <input
-                        type="text"
-                        placeholder="Contenido..."
-                        value={planByDate[f]?.contenido || ""}
-                        onChange={(e) => updateDayPlan(f, "contenido", e.target.value)}
-                        style={{ width: "100%", border: "none", background: "transparent", fontSize: "10px", textAlign: "center", outline: "none" }}
-                      />
-                    </td>
-                  ))}
-                </tr>
-                <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  <td style={stickyLeftStyle}>Hecho</td>
-                  {visibleDates.map((f) => (
-                    <td key={f} style={{ padding: "2px", textAlign: "center", borderRight: "1px solid #e2e8f0", background: planByDate[f]?.hecho ? "#f0fdf4" : "transparent" }}>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(planByDate[f]?.hecho)}
-                        onChange={(e) => updateDayPlan(f, "hecho", e.target.checked)}
-                      />
-                    </td>
-                  ))}
-                </tr>
-                <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  <td style={stickyLeftStyle}>Comentarios</td>
-                  {visibleDates.map((f) => (
-                    <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
-                      <input
-                        type="text"
-                        placeholder="Obs..."
-                        value={planByDate[f]?.comentario || ""}
-                        onChange={(e) => updateDayPlan(f, "comentario", e.target.value)}
-                        style={{ width: "100%", border: "none", background: "transparent", fontSize: "9.5px", textAlign: "center", outline: "none", color: "#475569" }}
-                      />
-                    </td>
-                  ))}
-                </tr>
-              </>
-            )}
-
-            {/* 5. CARGA INTERNA */}
+            {/* 4. CARGA INTERNA */}
             <tr onClick={() => toggleSection("interna")}>
               <td colSpan={visibleDates.length + 1} style={sectionHeaderStyle("#fee2e2", "#991b1b")}>
                 {openSections.interna ? "▼" : "▶"} ❤️ CARGA INTERNA
@@ -913,6 +848,75 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                     </tr>
                   );
                 })}
+              </>
+            )}
+
+            {/* 5. PLAN INDIVIDUAL (TIPO EXCEL) */}
+            <tr onClick={() => toggleSection("plan")}>
+              <td colSpan={visibleDates.length + 1} style={sectionHeaderStyle("#fef9c3", "#854d0e")}>
+                {openSections.plan ? "▼" : "▶"} 📋 PLAN INDIVIDUAL
+              </td>
+            </tr>
+            {openSections.plan && (
+              <>
+                <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+                  <td style={stickyLeftStyle}>Tipo Contenido</td>
+                  {visibleDates.map((f) => (
+                    <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
+                      <input
+                        type="text"
+                        placeholder="Tipo..."
+                        value={planByDate[f]?.tipoContenido || ""}
+                        onChange={(e) => updateDayPlan(f, "tipoContenido", e.target.value)}
+                        style={{ width: "100%", border: "none", background: "transparent", fontSize: "10px", fontWeight: 700, textAlign: "center", outline: "none" }}
+                      />
+                    </td>
+                  ))}
+                  {showTotalCol && <td style={{ background: "#fefce8" }} />}
+                </tr>
+                <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+                  <td style={stickyLeftStyle}>Contenido</td>
+                  {visibleDates.map((f) => (
+                    <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
+                      <input
+                        type="text"
+                        placeholder="Contenido..."
+                        value={planByDate[f]?.contenido || ""}
+                        onChange={(e) => updateDayPlan(f, "contenido", e.target.value)}
+                        style={{ width: "100%", border: "none", background: "transparent", fontSize: "10px", textAlign: "center", outline: "none" }}
+                      />
+                    </td>
+                  ))}
+                  {showTotalCol && <td style={{ background: "#fefce8" }} />}
+                </tr>
+                <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+                  <td style={stickyLeftStyle}>Hecho</td>
+                  {visibleDates.map((f) => (
+                    <td key={f} style={{ padding: "2px", textAlign: "center", borderRight: "1px solid #e2e8f0", background: planByDate[f]?.hecho ? "#f0fdf4" : "transparent" }}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(planByDate[f]?.hecho)}
+                        onChange={(e) => updateDayPlan(f, "hecho", e.target.checked)}
+                      />
+                    </td>
+                  ))}
+                  {showTotalCol && <td style={{ background: "#fefce8" }} />}
+                </tr>
+                <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+                  <td style={stickyLeftStyle}>Comentarios</td>
+                  {visibleDates.map((f) => (
+                    <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
+                      <input
+                        type="text"
+                        placeholder="Obs..."
+                        value={planByDate[f]?.comentario || ""}
+                        onChange={(e) => updateDayPlan(f, "comentario", e.target.value)}
+                        style={{ width: "100%", border: "none", background: "transparent", fontSize: "9.5px", textAlign: "center", outline: "none", color: "#475569" }}
+                      />
+                    </td>
+                  ))}
+                  {showTotalCol && <td style={{ background: "#fefce8" }} />}
+                </tr>
               </>
             )}
           </tbody>
