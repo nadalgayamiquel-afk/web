@@ -49,11 +49,34 @@ const ALL_METRIC_OPTIONS = [
 
 function getMetricVal(metricas: any, key: string): number {
   if (!metricas || typeof metricas !== "object") return 0;
-  const v = metricas[key];
-  if (typeof v === "number") return Math.round(v * 10) / 10;
-  if (typeof v === "string") {
-    const n = parseFloat(v.replace(",", "."));
-    return Number.isFinite(n) ? Math.round(n * 10) / 10 : 0;
+  const parseNum = (v: any): number => {
+    if (typeof v === "number") return Math.round(v * 10) / 10;
+    if (typeof v === "string") {
+      const n = parseFloat(v.replace(",", "."));
+      return Number.isFinite(n) ? Math.round(n * 10) / 10 : 0;
+    }
+    return 0;
+  };
+  if (metricas[key] !== undefined && metricas[key] !== null && metricas[key] !== "") {
+    return parseNum(metricas[key]);
+  }
+  const aliases: Record<string, string[]> = {
+    "Distancia Total (m)": ["Total Distance (m)", "Distance (m)", "Distancia (m)", "Distancia Total"],
+    "Dist. 19,8 (m)": ["Dist. >19.8 km/h (m)", "Dist >19.8 (m)", "Distance >19.8 km/h", "HSR (m)", "Dist. 19.8 (m)"],
+    "HSR Abs (m)": ["HSR Abs", "HSR (m)", "Dist. >21 km/h (m)"],
+    "Acc+Dec": ["Acc+Dec (+3)", "Acc + Dec", "Acc+Dec >3", "Accelerations + Decelerations"],
+    "Sprints (nº)": ["Sprints", "Nº Sprints", "Sprints (+24 km/h)", "Sprint Count"],
+    "Vel. Máx (km/h)": ["Max Speed (km/h)", "Vel Max", "Velocidad Máxima (km/h)"],
+    "Duración (min)": ["Duration(min)", "Duration (min)", "Tiempo (min)"],
+    "Distancia / min (m/min)": ["m/min", "Distance/min", "Dist/min"],
+    "Player Load": ["PlayerLoad", "Carga"],
+    "Dist. +24 km/h (m)": ["Sprint Distance (m)", "Dist >24 (m)", "Dist. >24 km/h (m)"],
+  };
+  const candidates = aliases[key] || [];
+  for (const c of candidates) {
+    if (metricas[c] !== undefined && metricas[c] !== null && metricas[c] !== "") {
+      return parseNum(metricas[c]);
+    }
   }
   return 0;
 }
