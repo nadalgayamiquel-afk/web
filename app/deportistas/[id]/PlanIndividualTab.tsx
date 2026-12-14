@@ -754,13 +754,14 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                     {renderLeftLabel("ext_tareas", "Tareas")}
                     {visibleDates.map((f) => {
                       const rows = playerGpsByDate[f] || [];
+                      const normTxt = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
                       const tareasList: string[] = [];
-                      const pApodo = String(jugador.apodo || "").trim().toLowerCase();
-                      const pNombre = String(jugador.nombre || "").trim().toLowerCase();
+                      const pApodo = normTxt(String(jugador.apodo || ""));
+                      const pNombre = normTxt(String(jugador.nombre || ""));
                       Object.entries(sheetTareasMap || {}).forEach(([k, arr]) => {
                         if (!k.startsWith(`${f}_`)) return;
-                        const kName = k.slice(f.length + 1);
-                        if ((pApodo && kName.includes(pApodo)) || (pNombre && (kName.includes(pNombre) || pNombre.includes(kName)))) {
+                        const kName = normTxt(k.slice(f.length + 1));
+                        if ((pApodo && (kName.includes(pApodo) || pApodo.includes(kName))) || (pNombre && (kName.includes(pNombre) || pNombre.includes(kName)))) {
                           (arr || []).forEach((t) => tareasList.push(t));
                         }
                       });
