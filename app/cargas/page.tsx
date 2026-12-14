@@ -437,6 +437,7 @@ function CargasContent() {
   }, [bleDevices]);
 
   const activeBleRetryTimersRef = useRef<Record<string, ReturnType<typeof setInterval>>>({});
+  const bleCharsRef = useRef<Record<string, any>>({});
 
   // Mantener la pantalla despierta (Wake Lock) mientras haya dispositivos BLE conectados o sesión activa
   useEffect(() => {
@@ -554,8 +555,9 @@ function CargasContent() {
     }
     setBleError(null);
     const char = await service.getCharacteristic("heart_rate_measurement");
-    char.oncharacteristicvaluechanged = (ev: any) => {
-      const val: DataView = ev.target.value;
+    bleCharsRef.current[devId] = char;
+    const onHrChanged = (ev: any) => {
+      const val: DataView = ev?.target?.value || char?.value;
       if (!val || val.byteLength < 2) return;
       const flags = val.getUint8(0);
       const hr = (flags & 0x01) !== 0 && val.byteLength >= 3 ? val.getUint16(1, true) : val.getUint8(1);
@@ -587,6 +589,10 @@ function CargasContent() {
         })
       );
     };
+    char.oncharacteristicvaluechanged = onHrChanged;
+    try {
+      char.addEventListener?.("characteristicvaluechanged", onHrChanged);
+    } catch {}
     await char.startNotifications();
     setBleDevices((prev) => prev.map((d) => (d.id === devId ? { ...d, connected: true } : d)));
   };
