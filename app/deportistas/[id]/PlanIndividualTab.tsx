@@ -8,6 +8,8 @@ interface DayPlanCell {
   contenido: string;
   hecho: boolean;
   comentario: string;
+  z4Min?: string;
+  z5Min?: string;
 }
 
 interface PlanIndividualTabProps {
@@ -80,6 +82,8 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
   };
   const [showSubjetivas, setShowSubjetivas] = useState<boolean>(false);
   const [showMetricPicker, setShowMetricPicker] = useState<boolean>(false);
+  const [showMoreMenu, setShowMoreMenu] = useState<boolean>(false);
+  const [showTotalCol, setShowTotalCol] = useState<boolean>(true);
   const [expandedGymDate, setExpandedGymDate] = useState<string | null>(null);
 
   // Secciones plegables (eje Y)
@@ -233,6 +237,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+      <style>{`@media print { @page { size: landscape; margin: 8mm; } .no-print-plan { display: none !important; } }`}</style>
       {/* CABECERA COMPACTA CON FOTO + CONTROLES */}
       <div
         style={{
@@ -331,6 +336,63 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
             >
               🧠 Subjetivas {showSubjetivas ? "▲" : "▼"}
             </button>
+
+            <div className="no-print-plan" style={{ position: "relative" }}>
+              <button
+                type="button"
+                onClick={() => setShowMoreMenu((v) => !v)}
+                style={{
+                  padding: "4px 9px",
+                  borderRadius: "6px",
+                  border: "1px solid rgba(255,255,255,0.25)",
+                  background: "rgba(255,255,255,0.15)",
+                  color: "#ffffff",
+                  fontSize: "12px",
+                  fontWeight: 900,
+                  cursor: "pointer",
+                }}
+                title="Opciones y Exportar PDF"
+              >
+                ⋯
+              </button>
+              {showMoreMenu && (
+                <div
+                  style={{
+                    position: "absolute",
+                    right: 0,
+                    top: "100%",
+                    marginTop: "4px",
+                    background: "#ffffff",
+                    color: "#0f172a",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "8px",
+                    padding: "8px",
+                    boxShadow: "0 10px 25px rgba(0,0,0,0.18)",
+                    zIndex: 50,
+                    minWidth: "200px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "6px",
+                    fontSize: "11px",
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMoreMenu(false);
+                      setTimeout(() => window.print(), 100);
+                    }}
+                    style={{ padding: "6px 8px", borderRadius: "6px", border: "none", background: "#eff6ff", color: "#1e3a8a", fontWeight: 800, cursor: "pointer", textAlign: "left" }}
+                  >
+                    📄 Exportar PDF (Horizontal)
+                  </button>
+                  <label style={{ display: "flex", alignItems: "center", gap: "6px", padding: "4px 6px", fontWeight: 700, cursor: "pointer" }}>
+                    <input type="checkbox" checked={showTotalCol} onChange={(e) => setShowTotalCol(e.target.checked)} />
+                    Σ Mostrar columna Total
+                  </label>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -408,6 +470,11 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
                   </th>
                 );
               })}
+              {showTotalCol && (
+                <th style={{ padding: "4px 6px", textAlign: "center", fontSize: "10px", fontWeight: 900, minWidth: "70px", width: "70px", background: "#0f172a", borderBottom: "2px solid #334155" }}>
+                  TOTAL
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -477,7 +544,12 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
                     );
                   })}
                 </tr>
-                {favMetrics.map((m) => (
+                {favMetrics.map((m) => {
+                  const totalMetric = visibleDates.reduce((sumAcc, f) => {
+                    const rows = playerGpsByDate[f] || [];
+                    return sumAcc + rows.reduce((acc: number, r: any) => acc + getMetricVal(r.metricas, m), 0);
+                  }, 0);
+                  return (
                   <tr key={m} style={{ borderBottom: "1px solid #e2e8f0" }}>
                     <td style={stickyLeftStyle}>{m}</td>
                     {visibleDates.map((f) => {
@@ -489,8 +561,14 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
                         </td>
                       );
                     })}
+                    {showTotalCol && (
+                      <td style={{ padding: "3px 4px", fontSize: "10.5px", textAlign: "center", fontWeight: 900, color: "#1e3a8a", background: "#eff6ff" }}>
+                        {totalMetric > 0 ? Math.round(totalMetric * 10) / 10 : "-"}
+                      </td>
+                    )}
                   </tr>
-                ))}
+                  );
+                })}
               </>
             )}
 
@@ -608,17 +686,45 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
               </td>
             </tr>
             {openSections.interna && (
-              <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                <td style={stickyLeftStyle}>Wellness / RPE</td>
-                {visibleDates.map((f) => {
-                  const w = playerWellnessByDate[f];
+              <>
+                <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+                  <td style={stickyLeftStyle}>Wellness / RPE</td>
+                  {visibleDates.map((f) => {
+                    const w = playerWellnessByDate[f];
+                    return (
+                      <td key={f} style={{ padding: "3px 4px", fontSize: "9.5px", textAlign: "center", borderRight: "1px solid #e2e8f0", color: w ? "#0f172a" : "#cbd5e1" }}>
+                        {w ? `S:${w.sueno || "-"} F:${w.fatiga || "-"} R:${w.rpe || "-"}` : "-"}
+                      </td>
+                    );
+                  })}
+                  {showTotalCol && <td style={{ background: "#fef2f2", textAlign: "center", fontSize: "10px", color: "#991b1b", fontWeight: 700 }}>-</td>}
+                </tr>
+                {(["z4Min", "z5Min"] as const).map((zKey) => {
+                  const totalZ = visibleDates.reduce((acc, f) => acc + (parseFloat(String(planByDate[f]?.[zKey] || "0")) || 0), 0);
                   return (
-                    <td key={f} style={{ padding: "3px 4px", fontSize: "9.5px", textAlign: "center", borderRight: "1px solid #e2e8f0", color: w ? "#0f172a" : "#cbd5e1" }}>
-                      {w ? `S:${w.sueno || "-"} F:${w.fatiga || "-"} R:${w.rpe || "-"}` : "-"}
-                    </td>
+                    <tr key={zKey} style={{ borderBottom: "1px solid #e2e8f0" }}>
+                      <td style={stickyLeftStyle}>{zKey === "z4Min" ? "Min. Zona 4" : "Min. Zona 5"}</td>
+                      {visibleDates.map((f) => (
+                        <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
+                          <input
+                            type="number"
+                            min="0"
+                            placeholder="0"
+                            value={planByDate[f]?.[zKey] || ""}
+                            onChange={(e) => updateDayPlan(f, zKey, e.target.value)}
+                            style={{ width: "100%", border: "none", background: "transparent", fontSize: "10px", fontWeight: 700, textAlign: "center", outline: "none", color: "#0f172a" }}
+                          />
+                        </td>
+                      ))}
+                      {showTotalCol && (
+                        <td style={{ padding: "3px 4px", fontSize: "10.5px", textAlign: "center", fontWeight: 900, color: "#991b1b", background: "#fef2f2" }}>
+                          {totalZ > 0 ? `${Math.round(totalZ * 10) / 10} min` : "-"}
+                        </td>
+                      )}
+                    </tr>
                   );
                 })}
-              </tr>
+              </>
             )}
           </tbody>
         </table>
