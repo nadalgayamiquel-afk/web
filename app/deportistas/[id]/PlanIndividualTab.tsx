@@ -838,18 +838,23 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                   </tr>
                 )}
                 {favMetrics.map((m) => {
-                  const totalMetric = visibleDates.reduce((sumAcc, f) => {
+                  const rowVals = visibleDates.map((f) => {
                     const rows = playerGpsByDate[f] || [];
-                    return sumAcc + rows.reduce((acc: number, r: any) => acc + getMetricVal(r.metricas, m), 0);
-                  }, 0);
+                    return rows.length > 0 ? rows.reduce((acc: number, r: any) => acc + getMetricVal(r.metricas, m), 0) : 0;
+                  });
+                  const posVals = rowVals.filter((v) => v > 0);
+                  const minV = posVals.length > 0 ? Math.min(...posVals) : 0;
+                  const maxV = posVals.length > 0 ? Math.max(...posVals) : 0;
+                  const totalMetric = rowVals.reduce((a, b) => a + b, 0);
                   return (
                   <tr key={m} style={{ borderBottom: "1px solid #e2e8f0" }}>
                     <td style={stickyLeftStyle}>{m}</td>
-                    {visibleDates.map((f) => {
-                      const rows = playerGpsByDate[f] || [];
-                      const val = rows.length > 0 ? rows.reduce((acc: number, r: any) => acc + getMetricVal(r.metricas, m), 0) : 0;
+                    {visibleDates.map((f, dIdx) => {
+                      const val = rowVals[dIdx];
+                      const ratio = val > 0 ? (maxV === minV ? 1 : (val - minV) / (maxV - minV)) : 0;
+                      const cellBg = val > 0 ? `rgba(59, 130, 246, ${(ratio * 0.45).toFixed(2)})` : "transparent";
                       return (
-                        <td key={f} style={{ padding: "3px 4px", fontSize: "10.5px", textAlign: "center", fontWeight: val > 0 ? 700 : 400, color: val > 0 ? "#0f172a" : "#cbd5e1", borderRight: "1px solid #e2e8f0" }}>
+                        <td key={f} style={{ padding: "3px 4px", fontSize: "10.5px", textAlign: "center", fontWeight: val > 0 ? 700 : 400, color: val > 0 ? "#0f172a" : "#cbd5e1", background: cellBg, borderRight: "1px solid #e2e8f0" }}>
                           {val > 0 ? Math.round(val * 10) / 10 : "-"}
                         </td>
                       );
