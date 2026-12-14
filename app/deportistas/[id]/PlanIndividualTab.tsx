@@ -210,8 +210,8 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
     fontSize: "10.5px",
     fontWeight: 700,
     color: "#334155",
-    minWidth: "155px",
-    maxWidth: "155px",
+    minWidth: "110px",
+    maxWidth: "110px",
     whiteSpace: "nowrap",
     overflow: "hidden",
     textOverflow: "ellipsis",
@@ -460,7 +460,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
             {/* 2. CARGA EXTERNA */}
             <tr onClick={() => toggleSection("externa")}>
               <td colSpan={visibleDates.length + 1} style={sectionHeaderStyle("#dbeafe", "#1e3a8a")}>
-                {openSections.externa ? "▼" : "▶"} ⚡ CARGA EXTERNA (CAMPO)
+                {openSections.externa ? "▼" : "▶"} ⚡ CARGA EXTERNA
               </td>
             </tr>
             {openSections.externa && (
@@ -497,7 +497,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
             {/* 3. GIMNASIO */}
             <tr onClick={() => toggleSection("gym")}>
               <td colSpan={visibleDates.length + 1} style={sectionHeaderStyle("#dcfce7", "#166534")}>
-                {openSections.gym ? "▼" : "▶"} 🏋️ GIMNASIO (PULSAR PARA DESPLEGAR)
+                {openSections.gym ? "▼" : "▶"} 🏋️ GIMNASIO
               </td>
             </tr>
             {openSections.gym && (
@@ -539,7 +539,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
             {/* 4. PLAN INDIVIDUAL (TIPO EXCEL) */}
             <tr onClick={() => toggleSection("plan")}>
               <td colSpan={visibleDates.length + 1} style={sectionHeaderStyle("#fef9c3", "#854d0e")}>
-                {openSections.plan ? "▼" : "▶"} 📋 PLAN INDIVIDUAL (EDITABLE TIPO EXCEL)
+                {openSections.plan ? "▼" : "▶"} 📋 PLAN INDIVIDUAL
               </td>
             </tr>
             {openSections.plan && (
@@ -604,7 +604,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
             {/* 5. CARGA INTERNA */}
             <tr onClick={() => toggleSection("interna")}>
               <td colSpan={visibleDates.length + 1} style={sectionHeaderStyle("#fee2e2", "#991b1b")}>
-                {openSections.interna ? "▼" : "▶"} ❤️ CARGA INTERNA (WELLNESS / RPE / FC)
+                {openSections.interna ? "▼" : "▶"} ❤️ CARGA INTERNA
               </td>
             </tr>
             {openSections.interna && (
