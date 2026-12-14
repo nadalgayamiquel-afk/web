@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { normalizeDateStr } from "@/app/lib/playerMatching";
 import { getStoredRivales, findRivalEscudoUrl } from "@/app/lib/rivales";
+import { getDisponibilidadInfo } from "@/app/lib/disponibilidad";
 
 interface DayPlanCell {
   tipoContenido: string;
@@ -530,7 +531,6 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                     }}
                   >
                     <div>{dayName} {ddmm}</div>
-                    {pDay?.md && <div style={{ fontSize: "9px", opacity: 0.9 }}>{pDay.md}</div>}
                   </th>
                 );
               })}
@@ -574,10 +574,21 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                   <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
                     {renderLeftLabel("ctx_disp", "Disponibilidad")}
                     {visibleDates.map((f) => {
+                      let rawDisp: string | null = null;
+                      if (typeof window !== "undefined") {
+                        try {
+                          const rawMap = localStorage.getItem("estado_diario_cache_v1") || localStorage.getItem("disponibilidad_diaria_v1");
+                          if (rawMap) {
+                            const parsed = JSON.parse(rawMap);
+                            rawDisp = parsed?.[`${f}_${jugador.id}`] || parsed?.[f]?.[jugador.id] || null;
+                          }
+                        } catch {}
+                      }
+                      const info = rawDisp ? getDisponibilidadInfo(rawDisp) : null;
                       const hasGps = Boolean(playerGpsByDate[f]?.length);
-                      const dispBg = !jugador.activo ? "#fee2e2" : hasGps ? "#dcfce7" : "#f1f5f9";
-                      const dispColor = !jugador.activo ? "#991b1b" : hasGps ? "#166534" : "#64748b";
-                      const dispText = !jugador.activo ? "Baja" : hasGps ? "Disponible" : "-";
+                      const dispBg = info ? info.bg : !jugador.activo ? "#fee2e2" : hasGps ? "#dcfce7" : "#f1f5f9";
+                      const dispColor = info ? info.color : !jugador.activo ? "#991b1b" : hasGps ? "#166534" : "#64748b";
+                      const dispText = info ? info.label : !jugador.activo ? "Baja" : hasGps ? "Disponible" : "-";
                       return (
                         <td key={f} style={{ padding: "3px 4px", fontSize: "10px", textAlign: "center", borderRight: "1px solid #e2e8f0", background: dispBg, color: dispColor, fontWeight: 800 }}>
                           {dispText}
