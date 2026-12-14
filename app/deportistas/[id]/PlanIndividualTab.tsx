@@ -21,7 +21,7 @@ interface PlanIndividualTabProps {
   gpsRecords: any[];
   bbddRows?: any[];
   sesionesDia?: any[];
-  estadoDiario?: any[];
+  estadoDiario?: Record<string, string>;
 }
 
 const DEFAULT_FAV_METRICS = [
@@ -56,7 +56,7 @@ function getMetricVal(metricas: any, key: string): number {
   return 0;
 }
 
-export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDia = [], estadoDiario = [] }: PlanIndividualTabProps) {
+export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDia = [], estadoDiario = {} }: PlanIndividualTabProps) {
   const getMondaySunday = () => {
     const now = new Date();
     const day = now.getDay(); // 0=Dom, 1=Lun, ...
@@ -575,10 +575,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                   <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
                     {renderLeftLabel("ctx_disp", "Disponibilidad")}
                     {visibleDates.map((f) => {
-                      const serverRow = (estadoDiario || []).find(
-                        (r: any) => r.jugador_id === jugador.id && normalizeDateStr(r.fecha) === f
-                      );
-                      const rawDisp = serverRow?.estado || serverRow?.disponibilidad || null;
+                      const rawDisp = (estadoDiario as Record<string, string>)?.[`${f}_${jugador.id}`] || null;
                       const info = rawDisp ? getDisponibilidadInfo(rawDisp) : null;
                       const hasGps = Boolean(playerGpsByDate[f]?.length);
                       const dispBg = info ? info.bg : !jugador.activo ? "#fee2e2" : hasGps ? "#dcfce7" : "#f1f5f9";

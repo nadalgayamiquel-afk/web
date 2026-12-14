@@ -10,7 +10,7 @@ export default function PlanIndividualPage() {
   const [selectedId, setSelectedId] = useState<string>("");
   const [gpsRecords, setGpsRecords] = useState<any[]>([]);
   const [sesionesDia, setSesionesDia] = useState<any[]>([]);
-  const [estadoDiario, setEstadoDiario] = useState<any[]>([]);
+  const [estadoDiario, setEstadoDiario] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
@@ -18,15 +18,15 @@ export default function PlanIndividualPage() {
       getActiveJugadores(),
       getAllGpsDatos(),
       getSesionesDiaRange("2025-07-01", "2027-07-01"),
-      getEstadoDiarioConFechas("2025-07-01", "2027-07-01"),
+      getEstadoDiarioConFechas(),
     ])
-      .then(([jList, gList, sList, eList]) => {
+      .then(([jList, gList, sList, eMap]) => {
         const list = Array.isArray(jList) ? jList : [];
         setJugadores(list);
         if (list.length > 0) setSelectedId(list[0].id);
         setGpsRecords(Array.isArray(gList) ? gList : []);
         setSesionesDia(Array.isArray(sList) ? sList : []);
-        setEstadoDiario(Array.isArray(eList) ? eList : []);
+        setEstadoDiario(eMap && typeof eMap === "object" ? eMap : {});
       })
       .catch(() => {})
       .finally(() => setLoading(false));
