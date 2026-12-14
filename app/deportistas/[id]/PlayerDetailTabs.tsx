@@ -3201,6 +3201,52 @@ export default function PlayerDetailTabs({
       {/* PESTAÑA 4: DATOS FÍSICOS Y TESTS (GPS ARRIBA, GRÁFICO PESO vs PLIEGUES ABAJO) */}
       {activeTab === "fisicos_tests" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+          {/* ZONAS DE FRECUENCIA CARDÍACA (SINCRONIZADO CON CARGAS → FC) */}
+          {(() => {
+            const getSavedZones = (): [number, number, number, number] => {
+              if (typeof window === "undefined") return [115, 134, 153, 172];
+              try {
+                const raw = localStorage.getItem("player_hr_zones_v1");
+                const map = raw ? JSON.parse(raw) : {};
+                return map[jugador.id] || [115, 134, 153, 172];
+              } catch {
+                return [115, 134, 153, 172];
+              }
+            };
+            const zones = getSavedZones();
+            const updateZone = (idx: number, val: number) => {
+              try {
+                const raw = localStorage.getItem("player_hr_zones_v1");
+                const map = raw ? JSON.parse(raw) : {};
+                const next: [number, number, number, number] = [...(map[jugador.id] || [115, 134, 153, 172])] as any;
+                next[idx] = val;
+                map[jugador.id] = next;
+                localStorage.setItem("player_hr_zones_v1", JSON.stringify(map));
+                window.dispatchEvent(new Event("storage"));
+              } catch {}
+            };
+            return (
+              <div style={{ background: "#ffffff", borderRadius: "12px", border: "1px solid #cbd5e1", padding: "14px 16px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+                  <strong style={{ fontSize: "13px", color: "#1e3a8a" }}>❤️ Zonas de Frecuencia Cardíaca (ppm mínimas)</strong>
+                  <span style={{ fontSize: "11px", color: "#64748b" }}>Sincronizado con Cargas → Frecuencia Cardíaca</span>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "10px" }}>
+                  {["Zona 2", "Zona 3", "Zona 4", "Zona 5"].map((lbl, idx) => (
+                    <label key={lbl} style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "11px", fontWeight: 700, color: "#475569" }}>
+                      {lbl} (mín. ppm)
+                      <input
+                        type="number"
+                        defaultValue={zones[idx]}
+                        onChange={(e) => updateZone(idx, Number(e.target.value) || 0)}
+                        style={{ padding: "6px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "12px", fontWeight: 800, color: "#0f172a" }}
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
           
           {/* ══════════════════════════════════════════════════════════════ */}
           {/* SECCIÓN A: PERFIL COMPETITIVO INDIVIDUAL (BENCHMARK 100% MATCH EN UNA SOLA LÍNEA) */}
