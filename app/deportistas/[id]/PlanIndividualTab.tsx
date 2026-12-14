@@ -19,6 +19,7 @@ interface PlanIndividualTabProps {
   jugador: any;
   gpsRecords: any[];
   bbddRows?: any[];
+  sesionesDia?: any[];
 }
 
 const DEFAULT_FAV_METRICS = [
@@ -53,7 +54,7 @@ function getMetricVal(metricas: any, key: string): number {
   return 0;
 }
 
-export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndividualTabProps) {
+export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDia = [] }: PlanIndividualTabProps) {
   const getMondaySunday = () => {
     const now = new Date();
     const day = now.getDay(); // 0=Dom, 1=Lun, ...
@@ -141,7 +142,18 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
     });
   };
 
-  // Datos de planificación, gym y wellness
+  const mergedPlanDays = useMemo(() => {
+    const map = new Map<string, any>();
+    (planDays || []).forEach((d: any) => {
+      const f = normalizeDateStr(d.fecha);
+      if (f) map.set(f, d);
+    });
+    (sesionesDia || []).forEach((d: any) => {
+      const f = normalizeDateStr(d.fecha);
+      if (f) map.set(f, { ...(map.get(f) || {}), ...d });
+    });
+    return Array.from(map.values());
+  }, [planDays, sesionesDia]);
   const [planDays, setPlanDays] = useState<any[]>([]);
   const [gymSessions, setGymSessions] = useState<any[]>([]);
   const [wellnessList, setWellnessList] = useState<any[]>([]);
@@ -451,7 +463,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
                 const dt = new Date(fecha + "T12:00:00");
                 const dayName = dayNames[dt.getDay()];
                 const ddmm = `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
-                const pDay = planDays.find((d: any) => normalizeDateStr(d.fecha) === fecha);
+                const pDay = mergedPlanDays.find((d: any) => normalizeDateStr(d.fecha) === fecha);
                 const isMD = pDay?.md === "MD";
                 return (
                   <th
@@ -492,7 +504,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
                 <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
                   <td style={stickyLeftStyle}>Sesión</td>
                   {visibleDates.map((f) => {
-                    const pDay = planDays.find((d: any) => normalizeDateStr(d.fecha) === f);
+                    const pDay = mergedPlanDays.find((d: any) => normalizeDateStr(d.fecha) === f);
                     const mdLabel = pDay?.md || "-";
                     const isMd = String(mdLabel).toUpperCase() === "MD" || Boolean(pDay?.rival);
                     const escudo = isMd && pDay?.rival ? findRivalEscudoUrl(pDay.rival, getStoredRivales() as any) : null;
@@ -525,7 +537,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [] }: PlanIndi
                 <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
                   <td style={stickyLeftStyle}>Comentario Eq.</td>
                   {visibleDates.map((f) => {
-                    const pDay = planDays.find((d: any) => normalizeDateStr(d.fecha) === f);
+                    const pDay = mergedPlanDays.find((d: any) => normalizeDateStr(d.fecha) === f);
                     return (
                       <td key={f} style={{ padding: "3px 4px", fontSize: "9.5px", textAlign: "center", borderRight: "1px solid #e2e8f0", color: "#64748b" }}>
                         {pDay?.comentario || "-"}

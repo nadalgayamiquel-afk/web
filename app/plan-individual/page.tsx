@@ -2,22 +2,24 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { getActiveJugadores, getAllGpsDatos } from "@/app/actions";
+import { getActiveJugadores, getAllGpsDatos, getSesionesDiaRange } from "@/app/actions";
 import PlanIndividualTab from "@/app/deportistas/[id]/PlanIndividualTab";
 
 export default function PlanIndividualPage() {
   const [jugadores, setJugadores] = useState<any[]>([]);
   const [selectedId, setSelectedId] = useState<string>("");
   const [gpsRecords, setGpsRecords] = useState<any[]>([]);
+  const [sesionesDia, setSesionesDia] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
-    Promise.all([getActiveJugadores(), getAllGpsDatos()])
-      .then(([jList, gList]) => {
+    Promise.all([getActiveJugadores(), getAllGpsDatos(), getSesionesDiaRange("2025-07-01", "2027-07-01")])
+      .then(([jList, gList, sList]) => {
         const list = Array.isArray(jList) ? jList : [];
         setJugadores(list);
         if (list.length > 0) setSelectedId(list[0].id);
         setGpsRecords(Array.isArray(gList) ? gList : []);
+        setSesionesDia(Array.isArray(sList) ? sList : []);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -56,7 +58,7 @@ export default function PlanIndividualPage() {
             Cargando datos del deportista...
           </div>
         ) : activeJugador ? (
-          <PlanIndividualTab jugador={activeJugador} gpsRecords={gpsRecords} />
+          <PlanIndividualTab jugador={activeJugador} gpsRecords={gpsRecords} sesionesDia={sesionesDia} />
         ) : (
           <div style={{ padding: "40px", textAlign: "center", color: "#64748b", fontWeight: 700 }}>
             No hay deportistas activos para el equipo seleccionado.
