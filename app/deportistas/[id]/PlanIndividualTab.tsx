@@ -74,6 +74,17 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
   const [rangeStart, setRangeStart] = useState<string>(() => getMondaySunday().mon);
   const [rangeEnd, setRangeEnd] = useState<string>(() => getMondaySunday().sun);
 
+  const shiftRange = (dir: -1 | 1) => {
+    const s = new Date((rangeStart || toLocalYMD(new Date())) + "T12:00:00");
+    const e = new Date((rangeEnd || toLocalYMD(new Date())) + "T12:00:00");
+    if (isNaN(s.getTime()) || isNaN(e.getTime())) return;
+    const step = viewMode === "microciclo" ? 7 : viewMode === "mesociclo" ? 28 : 90;
+    s.setDate(s.getDate() + dir * step);
+    e.setDate(e.getDate() + dir * step);
+    setRangeStart(toLocalYMD(s));
+    setRangeEnd(toLocalYMD(e));
+  };
+
   const applyViewMode = (m: "microciclo" | "mesociclo" | "temporada") => {
     setViewMode(m);
     if (m === "microciclo") {
@@ -330,20 +341,36 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
-            <div style={{ display: "inline-flex", alignItems: "center", gap: "3px", background: "rgba(255,255,255,0.08)", borderRadius: "5px", padding: "2px 5px", fontSize: "9.5px", opacity: 0.85 }}>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: "3px", background: "rgba(255,255,255,0.08)", borderRadius: "5px", padding: "2px 5px", fontSize: "9.5px" }}>
+              <button
+                type="button"
+                onClick={() => shiftRange(-1)}
+                title="Periodo anterior"
+                style={{ border: "none", background: "transparent", color: "#ffffff", fontSize: "10px", cursor: "pointer", padding: "0 3px", fontWeight: 900 }}
+              >
+                ◀
+              </button>
               <input
                 type="date"
                 value={rangeStart}
                 onChange={(e) => setRangeStart(e.target.value)}
-                style={{ background: "transparent", border: "none", color: "#ffffff", fontSize: "9.5px", fontWeight: 600, outline: "none", width: "92px" }}
+                style={{ background: "transparent", border: "none", color: "#ffffff", colorScheme: "dark", fontSize: "9.5px", fontWeight: 600, outline: "none", width: "92px" }}
               />
-              <span>-</span>
+              <span style={{ color: "#ffffff" }}>-</span>
               <input
                 type="date"
                 value={rangeEnd}
                 onChange={(e) => setRangeEnd(e.target.value)}
-                style={{ background: "transparent", border: "none", color: "#ffffff", fontSize: "9.5px", fontWeight: 600, outline: "none", width: "92px" }}
+                style={{ background: "transparent", border: "none", color: "#ffffff", colorScheme: "dark", fontSize: "9.5px", fontWeight: 600, outline: "none", width: "92px" }}
               />
+              <button
+                type="button"
+                onClick={() => shiftRange(1)}
+                title="Periodo siguiente"
+                style={{ border: "none", background: "transparent", color: "#ffffff", fontSize: "10px", cursor: "pointer", padding: "0 3px", fontWeight: 900 }}
+              >
+                ▶
+              </button>
             </div>
             <div style={{ display: "inline-flex", background: "rgba(255,255,255,0.12)", borderRadius: "6px", padding: "2px" }}>
               {(["microciclo", "mesociclo", "temporada"] as const).map((m) => (
