@@ -14,6 +14,7 @@ interface DayPlanCell {
   z5Min?: string;
   comJugador1?: string;
   comJugador2?: string;
+  comEquipo?: string;
 }
 
 interface PlanIndividualTabProps {
@@ -614,9 +615,29 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                           }
                         } catch {}
                       }
+                      const rawEq = planByDate[f]?.comEquipo;
+                      const isEqCleared = rawEq === "__CLEARED__";
+                      const displayEq = isEqCleared ? "" : (rawEq || teamCom);
                       return (
-                        <td key={f} style={{ padding: "3px 4px", fontSize: "9.5px", textAlign: "center", borderRight: "1px solid #e2e8f0", color: "#64748b" }}>
-                          {teamCom || "-"}
+                        <td key={f} style={{ padding: "2px 3px", borderRight: "1px solid #e2e8f0", position: "relative", verticalAlign: "middle" }}>
+                          <textarea
+                            rows={2}
+                            placeholder="-"
+                            value={displayEq}
+                            onChange={(e) => updateDayPlan(f, "comEquipo", e.target.value === "" ? "__CLEARED__" : e.target.value)}
+                            style={{ width: "100%", border: "none", background: "transparent", fontSize: "9px", lineHeight: "1.2", textAlign: "center", outline: "none", color: "#64748b", resize: "none", overflow: "hidden", padding: 0, display: "block" }}
+                          />
+                          {displayEq && (
+                            <button
+                              type="button"
+                              className="no-print-plan"
+                              onClick={() => updateDayPlan(f, "comEquipo", "__CLEARED__")}
+                              title="Borrar comentario"
+                              style={{ position: "absolute", top: "1px", right: "1px", border: "none", background: "transparent", color: "#94a3b8", fontSize: "8px", cursor: "pointer", padding: 0, lineHeight: 1 }}
+                            >
+                              ✕
+                            </button>
+                          )}
                         </td>
                       );
                     })}
