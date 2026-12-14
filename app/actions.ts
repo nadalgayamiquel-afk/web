@@ -1224,7 +1224,11 @@ export async function getGpsTareasFromSheet(): Promise<Record<string, string[]>>
     const activeClub = clubKeyword(await getActiveClubName());
     if (activeClub && activeClub !== "europa") return result;
     const url = "https://docs.google.com/spreadsheets/d/1Q_jYilNR1KQk3YSmugbYXbeW8xdWUqQlWtcDJ2Np9JA/export?format=csv&gid=0";
-    const resp = await fetch(url, { cache: "no-store" });
+    const resp = await fetch(url, {
+      cache: "no-store",
+      redirect: "follow",
+      headers: { "User-Agent": "Mozilla/5.0" },
+    });
     if (!resp.ok) return result;
     const csvText = await resp.text();
     const lines = csvText.split(/\r?\n/).filter((l) => l.trim());
