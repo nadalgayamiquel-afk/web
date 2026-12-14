@@ -569,7 +569,8 @@ function CargasContent() {
           const thresholds = getPlayerZoneThresholds(d.playerId);
           const zIdx = getZoneIndexForHr(hr, thresholds);
           if (!isRecordingRef.current) {
-            return { ...d, bpm: hr, connected: true };
+            const nextHist = [...d.history, { t: nowStr, hr }];
+            return { ...d, bpm: hr, connected: true, history: nextHist };
           }
           const nextZones: [number, number, number, number, number] = [...d.zoneSeconds] as any;
           nextZones[zIdx] += 1;
