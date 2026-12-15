@@ -24,6 +24,7 @@ interface PlanIndividualTabProps {
   sesionesDia?: any[];
   estadoDiario?: Record<string, string>;
   sheetTareasMap?: Record<string, string[]>;
+  fuerzaMatrix?: Record<string, any[]>;
 }
 
 const DEFAULT_FAV_METRICS = [
@@ -98,7 +99,7 @@ function getMetricVal(metricas: any, key: string): number {
   return 0;
 }
 
-export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDia = [], estadoDiario = {}, sheetTareasMap = {} }: PlanIndividualTabProps) {
+export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDia = [], estadoDiario = {}, sheetTareasMap = {}, fuerzaMatrix = {} }: PlanIndividualTabProps) {
   const toLocalYMD = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -880,7 +881,8 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
               <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
                 <td style={stickyLeftStyle}>Sesión Asignada</td>
                 {visibleDates.map((f) => {
-                  const gs = gymSessions.find((s: any) => normalizeDateStr(s.fecha) === f);
+                  const matrixList = fuerzaMatrix?.[`${jugador.id}_${f}`] || fuerzaMatrix?.[f] || [];
+                  const gs = matrixList[0] || gymSessions.find((s: any) => normalizeDateStr(s.fecha) === f);
                   const isOpen = expandedGymDate === f;
                   return (
                     <td key={f} style={{ padding: "3px 4px", fontSize: "10px", textAlign: "center", borderRight: "1px solid #e2e8f0", verticalAlign: "top" }}>
