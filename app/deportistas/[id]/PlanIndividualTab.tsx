@@ -614,7 +614,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
           </thead>
           <tbody>
             {/* 1. CONTEXTO DEL EQUIPO */}
-            <tr onClick={() => toggleSection("contexto")}>
+            <tr className={!openSections.contexto ? "no-print-plan" : ""} onClick={() => toggleSection("contexto")}>
               <td colSpan={visibleDates.length + 1} style={sectionHeaderStyle("#e2e8f0", "#0f172a")}>
                 {openSections.contexto ? "▼" : "▶"} 📅 CONTEXTO DEL EQUIPO, DISPONIBILIDAD Y EVENTOS
               </td>
@@ -782,7 +782,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
             )}
 
             {/* 2. CARGA EXTERNA */}
-            <tr onClick={() => toggleSection("externa")}>
+            <tr className={!openSections.externa ? "no-print-plan" : ""} onClick={() => toggleSection("externa")}>
               <td colSpan={visibleDates.length + 1} style={sectionHeaderStyle("#dbeafe", "#1e3a8a")}>
                 {openSections.externa ? "▼" : "▶"} ⚡ CARGA EXTERNA
               </td>
@@ -871,7 +871,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
             )}
 
             {/* 3. GIMNASIO */}
-            <tr onClick={() => toggleSection("gym")}>
+            <tr className={!openSections.gym ? "no-print-plan" : ""} onClick={() => toggleSection("gym")}>
               <td colSpan={visibleDates.length + 1} style={sectionHeaderStyle("#dcfce7", "#166534")}>
                 {openSections.gym ? "▼" : "▶"} 🏋️ GIMNASIO
               </td>
@@ -913,7 +913,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
             )}
 
             {/* 4. CARGA INTERNA */}
-            <tr onClick={() => toggleSection("interna")}>
+            <tr className={!openSections.interna ? "no-print-plan" : ""} onClick={() => toggleSection("interna")}>
               <td colSpan={visibleDates.length + 1} style={sectionHeaderStyle("#fee2e2", "#991b1b")}>
                 {openSections.interna ? "▼" : "▶"} ❤️ CARGA INTERNA
               </td>
@@ -961,7 +961,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
             )}
 
             {/* 5. PLAN INDIVIDUAL (TIPO EXCEL) */}
-            <tr onClick={() => toggleSection("plan")}>
+            <tr className={!openSections.plan ? "no-print-plan" : ""} onClick={() => toggleSection("plan")}>
               <td colSpan={visibleDates.length + 1} style={sectionHeaderStyle("#fef9c3", "#854d0e")}>
                 {openSections.plan ? "▼" : "▶"} 📋 PLAN INDIVIDUAL
               </td>
