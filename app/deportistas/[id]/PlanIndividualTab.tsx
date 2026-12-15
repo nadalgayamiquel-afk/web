@@ -995,7 +995,6 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                   {showTotalCol && <td style={{ background: "#fefce8" }} />}
                 </tr>
                 )}
-                )}
                 {!hiddenRows["plan_contenido"] && (
                 <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
                   {renderLeftLabel("plan_contenido", "Contenido")}
@@ -1013,7 +1012,6 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                   {showTotalCol && <td style={{ background: "#fefce8" }} />}
                 </tr>
                 )}
-                )}
                 {!hiddenRows["plan_hecho"] && (
                 <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
                   {renderLeftLabel("plan_hecho", "Hecho")}
@@ -1028,7 +1026,6 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                   ))}
                   {showTotalCol && <td style={{ background: "#fefce8" }} />}
                 </tr>
-                )}
                 )}
                 {!hiddenRows["plan_com"] && (
                 <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
