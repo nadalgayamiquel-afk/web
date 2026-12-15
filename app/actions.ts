@@ -1224,13 +1224,25 @@ export async function getGpsTareasFromSheet(): Promise<Record<string, string[]>>
     const activeClub = clubKeyword(await getActiveClubName());
     if (activeClub && activeClub !== "europa") return result;
     const url = "https://docs.google.com/spreadsheets/d/1Q_jYilNR1KQk3YSmugbYXbeW8xdWUqQlWtcDJ2Np9JA/export?format=csv&gid=0";
-    const resp = await fetch(url, {
-      cache: "no-store",
-      redirect: "follow",
-      headers: { "User-Agent": "Mozilla/5.0" },
-    });
-    if (!resp.ok) return result;
-    const csvText = await resp.text();
+    const https = require("https");
+    const fetchCsvText = (targetUrl: string, hops = 0): Promise<string> =>
+      new Promise((resolve, reject) => {
+        if (hops > 5) return reject(new Error("Too many redirects"));
+        https
+          .get(targetUrl, (res: any) => {
+            if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+              return resolve(fetchCsvText(res.headers.location, hops + 1));
+            }
+            if (res.statusCode !== 200) return resolve("");
+            let data = "";
+            res.setEncoding("utf8");
+            res.on("data", (chunk: string) => (data += chunk));
+            res.on("end", () => resolve(data));
+          })
+          .on("error", reject);
+      });
+    const csvText = await fetchCsvText(url);
+    if (!csvText) return result;
     const lines = csvText.split(/\r?\n/).filter((l) => l.trim());
     if (lines.length < 2) return result;
 
