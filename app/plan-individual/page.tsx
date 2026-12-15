@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { getActiveJugadores, getAllGpsDatos, getSesionesDiaRange, getEstadoDiarioConFechas, getGpsTareasFromSheet, getFuerzaSesionesForMatrix } from "@/app/actions";
+import { getActiveJugadores, getAllGpsDatos, getSesionesDiaRange, getEstadoDiarioConFechas, getFuerzaSesionesForMatrix } from "@/app/actions";
 import PlanIndividualTab from "@/app/deportistas/[id]/PlanIndividualTab";
 
 export default function PlanIndividualPage() {
@@ -21,7 +21,7 @@ export default function PlanIndividualPage() {
       getAllGpsDatos(),
       getSesionesDiaRange("2025-07-01", "2027-07-01"),
       getEstadoDiarioConFechas(),
-      getGpsTareasFromSheet(),
+      fetch("/api/gps-tareas").then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
       getFuerzaSesionesForMatrix(),
     ])
       .then(([jList, gList, sList, eMap, tMap, fMat]) => {
