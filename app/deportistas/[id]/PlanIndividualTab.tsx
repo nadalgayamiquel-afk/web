@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
+import { getPlayerProfileConfigServer, savePlayerProfileConfigServer } from "@/app/actions";
 import { normalizeDateStr } from "@/app/lib/playerMatching";
 import { getStoredRivales, findRivalEscudoUrl } from "@/app/lib/rivales";
 import { getDisponibilidadInfo } from "@/app/lib/disponibilidad";
@@ -259,10 +260,38 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
     }
   });
 
+  const cloudLoadedRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    cloudLoadedRef.current = false;
+    getPlayerProfileConfigServer(jugador.id)
+      .then((cfg: any) => {
+        if (cfg && Array.isArray(cfg.individualPlans) && cfg.individualPlans.length > 0) {
+          setPlans(cfg.individualPlans);
+          try {
+            localStorage.setItem(`plan_individual_structured_${jugador.id}`, JSON.stringify(cfg.individualPlans));
+          } catch {}
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        cloudLoadedRef.current = true;
+      });
+  }, [jugador.id]);
+
   useEffect(() => {
     try {
       localStorage.setItem(`plan_individual_structured_${jugador.id}`, JSON.stringify(plans));
     } catch {}
+    if (!cloudLoadedRef.current) return;
+    const t = setTimeout(() => {
+      getPlayerProfileConfigServer(jugador.id)
+        .then((existing: any) =>
+          savePlayerProfileConfigServer(jugador.id, { ...(existing || {}), individualPlans: plans })
+        )
+        .catch(() => {});
+    }, 800);
+    return () => clearTimeout(t);
   }, [plans, jugador.id]);
 
   const addPlan = () => {
