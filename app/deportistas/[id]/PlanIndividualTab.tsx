@@ -791,7 +791,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
             {openSections.externa && (
               <>
                 {!hiddenRows["ext_tareas"] && (
-                  <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+                  <tr style={{ borderBottom: "1px solid #e2e8f0" }} title={`Tareas cargadas: ${Object.keys(sheetTareasMap || {}).length}`}>
                     {renderLeftLabel("ext_tareas", "Tareas")}
                     {visibleDates.map((f) => {
                       const rows = playerGpsByDate[f] || [];
