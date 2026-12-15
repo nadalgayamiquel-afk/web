@@ -244,6 +244,26 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
     }
   });
 
+  // Planificado estilo "sudoku" (esquina superior derecha en gris) para Carga Externa e Interna
+  const [plannedTargets, setPlannedTargets] = useState<Record<string, string>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const saved = localStorage.getItem(`plan_ind_targets_${jugador.id}`);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(`plan_ind_targets_${jugador.id}`, JSON.stringify(plannedTargets));
+    } catch {}
+  }, [plannedTargets, jugador.id]);
+
+  const setTargetVal = (cellKey: string, val: string) =>
+    setPlannedTargets((prev) => ({ ...prev, [cellKey]: val }));
+
   useEffect(() => {
     try {
       localStorage.setItem(`plan_individual_by_date_${jugador.id}`, JSON.stringify(planByDate));
@@ -1030,7 +1050,15 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                       const ratio = val > 0 ? (maxV === minV ? 1 : (val - minV) / (maxV - minV)) : 0;
                       const cellBg = val > 0 ? `rgba(59, 130, 246, ${(ratio * 0.45).toFixed(2)})` : "transparent";
                       return (
-                        <td key={f} style={{ padding: "3px 4px", fontSize: "10.5px", textAlign: "center", fontWeight: val > 0 ? 700 : 400, color: val > 0 ? "#0f172a" : "#cbd5e1", background: cellBg, borderRight: "1px solid #e2e8f0" }}>
+                        <td key={f} style={{ position: "relative", padding: "10px 4px 3px 4px", fontSize: "10.5px", textAlign: "center", fontWeight: val > 0 ? 700 : 400, color: val > 0 ? "#0f172a" : "#cbd5e1", background: cellBg, borderRight: "1px solid #e2e8f0" }}>
+                          <input
+                            type="text"
+                            placeholder="·"
+                            title="Planificado (estilo sudoku)"
+                            value={plannedTargets[`${m}_${f}`] || ""}
+                            onChange={(e) => setTargetVal(`${m}_${f}`, e.target.value)}
+                            style={{ position: "absolute", top: "1px", right: "2px", width: "42px", border: "none", background: "transparent", fontSize: "8px", fontWeight: 700, color: "#94a3b8", textAlign: "right", outline: "none", padding: 0 }}
+                          />
                           {val > 0 ? Math.round(val * 10) / 10 : "-"}
                         </td>
                       );
@@ -1122,7 +1150,15 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                     <tr key={zKey} style={{ borderBottom: "1px solid #e2e8f0" }}>
                       {renderLeftLabel(`int_${zKey}`, zKey === "z4Min" ? "Min. Zona 4" : "Min. Zona 5")}
                       {visibleDates.map((f) => (
-                        <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
+                        <td key={f} style={{ position: "relative", padding: "10px 2px 2px 2px", borderRight: "1px solid #e2e8f0" }}>
+                          <input
+                            type="text"
+                            placeholder="·"
+                            title="Planificado (estilo sudoku)"
+                            value={plannedTargets[`${zKey}_${f}`] || ""}
+                            onChange={(e) => setTargetVal(`${zKey}_${f}`, e.target.value)}
+                            style={{ position: "absolute", top: "1px", right: "2px", width: "36px", border: "none", background: "transparent", fontSize: "8px", fontWeight: 700, color: "#94a3b8", textAlign: "right", outline: "none", padding: 0 }}
+                          />
                           <input
                             type="number"
                             min="0"
