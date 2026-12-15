@@ -830,7 +830,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                         )
                       );
                       return (
-                        <td key={f} style={{ padding: "5px 4px", fontSize: "9.5px", lineHeight: "1.25", textAlign: "center", borderRight: "1px solid #e2e8f0", color: "#475569", whiteSpace: "normal", wordBreak: "break-word", verticalAlign: "middle" }}>
+                        <td key={f} style={{ padding: "6px 4px", fontSize: "9px", lineHeight: "1.3", textAlign: "center", borderRight: "1px solid #e2e8f0", color: "#475569", whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "break-word", maxWidth: "105px", verticalAlign: "middle" }}>
                           {tareas.length > 0 ? tareas.join("; ") : "-"}
                         </td>
                       );
