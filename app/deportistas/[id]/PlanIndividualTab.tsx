@@ -847,9 +847,10 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                   const minV = posVals.length > 0 ? Math.min(...posVals) : 0;
                   const maxV = posVals.length > 0 ? Math.max(...posVals) : 0;
                   const totalMetric = rowVals.reduce((a, b) => a + b, 0);
+                  if (hiddenRows[`ext_m_${m}`]) return null;
                   return (
                   <tr key={m} style={{ borderBottom: "1px solid #e2e8f0" }}>
-                    <td style={stickyLeftStyle}>{m}</td>
+                    {renderLeftLabel(`ext_m_${m}`, m)}
                     {visibleDates.map((f, dIdx) => {
                       const val = rowVals[dIdx];
                       const ratio = val > 0 ? (maxV === minV ? 1 : (val - minV) / (maxV - minV)) : 0;
@@ -877,9 +878,9 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                 {openSections.gym ? "▼" : "▶"} 🏋️ GIMNASIO
               </td>
             </tr>
-            {openSections.gym && (
+            {openSections.gym && !hiddenRows["gym_sesion"] && (
               <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                <td style={stickyLeftStyle}>Sesión Asignada</td>
+                {renderLeftLabel("gym_sesion", "Sesión Asignada")}
                 {visibleDates.map((f) => {
                   const matrixList = fuerzaMatrix?.[`${jugador.id}_${f}`] || fuerzaMatrix?.[f] || [];
                   const gs = matrixList[0] || gymSessions.find((s: any) => normalizeDateStr(s.fecha) === f);
@@ -926,8 +927,9 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
             </tr>
             {openSections.interna && (
               <>
+                {!hiddenRows["int_wellness"] && (
                 <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  <td style={stickyLeftStyle}>Wellness / RPE</td>
+                  {renderLeftLabel("int_wellness", "Wellness / RPE")}
                   {visibleDates.map((f) => {
                     const w = playerWellnessByDate[f];
                     return (
@@ -938,11 +940,13 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                   })}
                   {showTotalCol && <td style={{ background: "#fef2f2", textAlign: "center", fontSize: "10px", color: "#991b1b", fontWeight: 700 }}>-</td>}
                 </tr>
+                )}
                 {(["z4Min", "z5Min"] as const).map((zKey) => {
+                  if (hiddenRows[`int_${zKey}`]) return null;
                   const totalZ = visibleDates.reduce((acc, f) => acc + (parseFloat(String(planByDate[f]?.[zKey] || "0")) || 0), 0);
                   return (
                     <tr key={zKey} style={{ borderBottom: "1px solid #e2e8f0" }}>
-                      <td style={stickyLeftStyle}>{zKey === "z4Min" ? "Min. Zona 4" : "Min. Zona 5"}</td>
+                      {renderLeftLabel(`int_${zKey}`, zKey === "z4Min" ? "Min. Zona 4" : "Min. Zona 5")}
                       {visibleDates.map((f) => (
                         <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
                           <input
@@ -974,8 +978,9 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
             </tr>
             {openSections.plan && (
               <>
+                {!hiddenRows["plan_tipo"] && (
                 <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  <td style={stickyLeftStyle}>Tipo Contenido</td>
+                  {renderLeftLabel("plan_tipo", "Tipo Contenido")}
                   {visibleDates.map((f) => (
                     <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
                       <input
@@ -989,8 +994,11 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                   ))}
                   {showTotalCol && <td style={{ background: "#fefce8" }} />}
                 </tr>
+                )}
+                )}
+                {!hiddenRows["plan_contenido"] && (
                 <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  <td style={stickyLeftStyle}>Contenido</td>
+                  {renderLeftLabel("plan_contenido", "Contenido")}
                   {visibleDates.map((f) => (
                     <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
                       <input
@@ -1004,8 +1012,11 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                   ))}
                   {showTotalCol && <td style={{ background: "#fefce8" }} />}
                 </tr>
+                )}
+                )}
+                {!hiddenRows["plan_hecho"] && (
                 <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  <td style={stickyLeftStyle}>Hecho</td>
+                  {renderLeftLabel("plan_hecho", "Hecho")}
                   {visibleDates.map((f) => (
                     <td key={f} style={{ padding: "2px", textAlign: "center", borderRight: "1px solid #e2e8f0", background: planByDate[f]?.hecho ? "#f0fdf4" : "transparent" }}>
                       <input
@@ -1017,8 +1028,11 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                   ))}
                   {showTotalCol && <td style={{ background: "#fefce8" }} />}
                 </tr>
+                )}
+                )}
+                {!hiddenRows["plan_com"] && (
                 <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  <td style={stickyLeftStyle}>Comentarios</td>
+                  {renderLeftLabel("plan_com", "Comentarios")}
                   {visibleDates.map((f) => (
                     <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
                       <input
@@ -1032,6 +1046,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                   ))}
                   {showTotalCol && <td style={{ background: "#fefce8" }} />}
                 </tr>
+                )}
               </>
             )}
           </tbody>
