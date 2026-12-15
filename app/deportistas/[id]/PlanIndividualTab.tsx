@@ -638,31 +638,6 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
               ))}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowMetricPicker((v) => !v)}
-              style={{ padding: "4px 9px", borderRadius: "6px", border: "1px solid rgba(255,255,255,0.25)", background: "rgba(255,255,255,0.12)", color: "#ffffff", fontSize: "10.5px", fontWeight: 700, cursor: "pointer" }}
-            >
-              ⚙️ Métricas ({favMetrics.length}/6)
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowSubjetivas((v) => !v)}
-              style={{
-                padding: "4px 9px",
-                borderRadius: "6px",
-                border: "1px solid rgba(255,255,255,0.25)",
-                background: showSubjetivas ? "#f59e0b" : "rgba(255,255,255,0.12)",
-                color: "#ffffff",
-                fontSize: "10.5px",
-                fontWeight: 800,
-                cursor: "pointer",
-              }}
-            >
-              🧠 Subjetivas {showSubjetivas ? "▲" : "▼"}
-            </button>
-
             <div className="no-print-plan" style={{ position: "relative" }}>
               <button
                 type="button"
@@ -711,6 +686,26 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                     style={{ padding: "6px 8px", borderRadius: "6px", border: "none", background: "#eff6ff", color: "#1e3a8a", fontWeight: 800, cursor: "pointer", textAlign: "left" }}
                   >
                     📄 Exportar PDF (Horizontal)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMetricPicker((v) => !v);
+                      setShowMoreMenu(false);
+                    }}
+                    style={{ padding: "5px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", background: "#f8fafc", color: "#0f172a", fontWeight: 700, cursor: "pointer", textAlign: "left" }}
+                  >
+                    ⚙️ Métricas ({favMetrics.length}/6)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSubjetivas((v) => !v);
+                      setShowMoreMenu(false);
+                    }}
+                    style={{ padding: "5px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", background: showSubjetivas ? "#fef3c7" : "#f8fafc", color: "#0f172a", fontWeight: 700, cursor: "pointer", textAlign: "left" }}
+                  >
+                    🧠 Subjetivas {showSubjetivas ? "▲" : "▼"}
                   </button>
                   <label style={{ display: "flex", alignItems: "center", gap: "6px", padding: "4px 6px", fontWeight: 700, cursor: "pointer" }}>
                     <input type="checkbox" checked={showTotalCol} onChange={(e) => setShowTotalCol(e.target.checked)} />
