@@ -894,12 +894,15 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                             {gs.titulo || gs.nombre || "Gym"} {isOpen ? "▲" : "▼"}
                           </button>
                           {isOpen && (
-                            <div style={{ marginTop: "4px", textAlign: "left", fontSize: "9px", color: "#334155", background: "#f8fafc", padding: "4px", borderRadius: "4px" }}>
-                              {Array.isArray(gs.ejercicios)
+                            <div style={{ marginTop: "4px", textAlign: "left", fontSize: "9px", lineHeight: "1.3", color: "#334155", background: "#f8fafc", padding: "5px", borderRadius: "4px", whiteSpace: "normal", wordBreak: "break-word", border: "1px solid #e2e8f0" }}>
+                              {Array.isArray(gs.ejercicios) && gs.ejercicios.length > 0
                                 ? gs.ejercicios.map((ex: any, i: number) => (
-                                    <div key={i}>• {ex.nombre || ex.ejercicio} ({ex.series}x{ex.reps})</div>
+                                    <div key={i} style={{ marginBottom: "2px" }}>
+                                      • <strong>{typeof ex === "string" ? ex : (ex.nombre || ex.ejercicio || ex.titulo || "Ejercicio")}</strong>
+                                      {ex?.series || ex?.reps ? ` (${ex.series || "-"}x${ex.reps || "-"})` : ""}
+                                    </div>
                                   ))
-                                : gs.descripcion || "Sin detalle"}
+                                : gs.descripcion || gs.contenido || "Sin detalle"}
                             </div>
                           )}
                         </div>
@@ -909,6 +912,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                     </td>
                   );
                 })}
+                {showTotalCol && <td style={{ background: "#f0fdf4" }} />}
               </tr>
             )}
 
