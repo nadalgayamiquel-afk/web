@@ -1070,11 +1070,19 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                         </td>
                       );
                     })}
-                    {showTotalCol && (
-                      <td style={{ padding: "3px 4px", fontSize: "10.5px", textAlign: "center", fontWeight: 900, color: "#1e3a8a", background: "#eff6ff" }}>
-                        {totalMetric > 0 ? Math.round(totalMetric * 10) / 10 : "-"}
-                      </td>
-                    )}
+                    {showTotalCol && (() => {
+                      const totalPlanned = visibleDates.reduce((acc, f) => acc + (parseFloat(String(plannedTargets[`${m}_${f}`] || "0").replace(",", ".")) || 0), 0);
+                      return (
+                        <td style={{ position: "relative", padding: "10px 4px 3px 4px", fontSize: "10.5px", textAlign: "center", fontWeight: 900, color: "#1e3a8a", background: "#eff6ff" }}>
+                          {totalPlanned > 0 && (
+                            <span style={{ position: "absolute", top: "1px", right: "3px", fontSize: "8px", fontWeight: 700, color: "#94a3b8" }}>
+                              {Math.round(totalPlanned * 10) / 10}
+                            </span>
+                          )}
+                          {totalMetric > 0 ? Math.round(totalMetric * 10) / 10 : "-"}
+                        </td>
+                      );
+                    })()}
                   </tr>
                   );
                 })}
@@ -1176,11 +1184,19 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                           />
                         </td>
                       ))}
-                      {showTotalCol && (
-                        <td style={{ padding: "3px 4px", fontSize: "10.5px", textAlign: "center", fontWeight: 900, color: "#991b1b", background: "#fef2f2" }}>
-                          {totalZ > 0 ? `${Math.round(totalZ * 10) / 10} min` : "-"}
-                        </td>
-                      )}
+                      {showTotalCol && (() => {
+                        const totalPlannedZ = visibleDates.reduce((acc, f) => acc + (parseFloat(String(plannedTargets[`${zKey}_${f}`] || "0").replace(",", ".")) || 0), 0);
+                        return (
+                          <td style={{ position: "relative", padding: "10px 4px 3px 4px", fontSize: "10.5px", textAlign: "center", fontWeight: 900, color: "#991b1b", background: "#fef2f2" }}>
+                            {totalPlannedZ > 0 && (
+                              <span style={{ position: "absolute", top: "1px", right: "3px", fontSize: "8px", fontWeight: 700, color: "#94a3b8" }}>
+                                {Math.round(totalPlannedZ * 10) / 10}
+                              </span>
+                            )}
+                            {totalZ > 0 ? `${Math.round(totalZ * 10) / 10} min` : "-"}
+                          </td>
+                        );
+                      })()}
                     </tr>
                   );
                 })}
