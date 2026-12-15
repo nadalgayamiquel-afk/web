@@ -5,6 +5,27 @@ import { normalizeDateStr } from "@/app/lib/playerMatching";
 import { getStoredRivales, findRivalEscudoUrl } from "@/app/lib/rivales";
 import { getDisponibilidadInfo } from "@/app/lib/disponibilidad";
 
+interface PlanAccion {
+  id: string;
+  nombre: string;
+  hechoPorDia: Record<string, boolean>;
+  comentarioPorDia: Record<string, string>;
+}
+
+interface PlanContenido {
+  id: string;
+  nombre: string;
+  acciones: PlanAccion[];
+}
+
+interface IndividualPlan {
+  id: string;
+  nombre: string;
+  inicio: string;
+  fin: string;
+  contenidos: PlanContenido[];
+}
+
 interface DayPlanCell {
   tipoContenido: string;
   contenido: string;
@@ -227,6 +248,130 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
       localStorage.setItem(`plan_individual_by_date_${jugador.id}`, JSON.stringify(planByDate));
     } catch {}
   }, [planByDate, jugador.id]);
+
+  const [plans, setPlans] = useState<IndividualPlan[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(`plan_individual_structured_${jugador.id}`);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(`plan_individual_structured_${jugador.id}`, JSON.stringify(plans));
+    } catch {}
+  }, [plans, jugador.id]);
+
+  const addPlan = () => {
+    setPlans((prev) => [
+      ...prev,
+      {
+        id: `pl_${Date.now()}`,
+        nombre: `Plan ${prev.length + 1}`,
+        inicio: rangeStart,
+        fin: rangeEnd,
+        contenidos: [
+          {
+            id: `ct_${Date.now()}`,
+            nombre: "Contenido 1",
+            acciones: [{ id: `ac_${Date.now()}`, nombre: "Acción 1", hechoPorDia: {}, comentarioPorDia: {} }],
+          },
+        ],
+      },
+    ]);
+  };
+
+  const updatePlanField = (planId: string, field: "nombre" | "inicio" | "fin", val: string) =>
+    setPlans((prev) => prev.map((p) => (p.id === planId ? { ...p, [field]: val } : p)));
+
+  const removePlan = (planId: string) =>
+    setPlans((prev) => prev.filter((p) => p.id !== planId));
+
+  const addContenido = (planId: string) =>
+    setPlans((prev) =>
+      prev.map((p) =>
+        p.id === planId
+          ? {
+              ...p,
+              contenidos: [
+                ...p.contenidos,
+                {
+                  id: `ct_${Date.now()}`,
+                  nombre: `Contenido ${p.contenidos.length + 1}`,
+                  acciones: [{ id: `ac_${Date.now()}_1`, nombre: "Acción 1", hechoPorDia: {}, comentarioPorDia: {} }],
+                },
+              ],
+            }
+          : p
+      )
+    );
+
+  const updateContenidoName = (planId: string, contId: string, nombre: string) =>
+    setPlans((prev) =>
+      prev.map((p) =>
+        p.id === planId
+          ? { ...p, contenidos: p.contenidos.map((c) => (c.id === contId ? { ...c, nombre } : c)) }
+          : p
+      )
+    );
+
+  const removeContenido = (planId: string, contId: string) =>
+    setPlans((prev) =>
+      prev.map((p) => (p.id === planId ? { ...p, contenidos: p.contenidos.filter((c) => c.id !== contId) } : p))
+    );
+
+  const addAccion = (planId: string, contId: string) =>
+    setPlans((prev) =>
+      prev.map((p) =>
+        p.id === planId
+          ? {
+              ...p,
+              contenidos: p.contenidos.map((c) =>
+                c.id === contId
+                  ? {
+                      ...c,
+                      acciones: [
+                        ...c.acciones,
+                        { id: `ac_${Date.now()}`, nombre: `Acción ${c.acciones.length + 1}`, hechoPorDia: {}, comentarioPorDia: {} },
+                      ],
+                    }
+                  : c
+              ),
+            }
+          : p
+      )
+    );
+
+  const updateAccion = (planId: string, contId: string, accId: string, updater: (a: PlanAccion) => PlanAccion) =>
+    setPlans((prev) =>
+      prev.map((p) =>
+        p.id === planId
+          ? {
+              ...p,
+              contenidos: p.contenidos.map((c) =>
+                c.id === contId ? { ...c, acciones: c.acciones.map((a) => (a.id === accId ? updater(a) : a)) } : c
+              ),
+            }
+          : p
+      )
+    );
+
+  const removeAccion = (planId: string, contId: string, accId: string) =>
+    setPlans((prev) =>
+      prev.map((p) =>
+        p.id === planId
+          ? {
+              ...p,
+              contenidos: p.contenidos.map((c) =>
+                c.id === contId ? { ...c, acciones: c.acciones.filter((a) => a.id !== accId) } : c
+              ),
+            }
+          : p
+      )
+    );
 
   const updateDayPlan = (fecha: string, field: keyof DayPlanCell, value: any) => {
     setPlanByDate((prev) => {
@@ -970,79 +1115,169 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
               </>
             )}
 
-            {/* 5. PLAN INDIVIDUAL (TIPO EXCEL) */}
+            {/* 5. PLAN INDIVIDUAL (ESTRUCTURADO: PLAN > CONTENIDOS > ACCIONES) */}
             <tr className={!openSections.plan ? "no-print-plan" : ""} onClick={() => toggleSection("plan")}>
-              <td colSpan={visibleDates.length + 1} style={sectionHeaderStyle("#fef9c3", "#854d0e")}>
-                {openSections.plan ? "▼" : "▶"} 📋 PLAN INDIVIDUAL
+              <td colSpan={visibleDates.length + 1 + (showTotalCol ? 1 : 0)} style={sectionHeaderStyle("#fef9c3", "#854d0e")}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <span>{openSections.plan ? "▼" : "▶"} 📋 PLAN INDIVIDUAL</span>
+                  <button
+                    type="button"
+                    className="no-print-plan"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!openSections.plan) toggleSection("plan");
+                      addPlan();
+                    }}
+                    style={{ padding: "2px 8px", borderRadius: "5px", border: "1px solid #ca8a04", background: "#fef08a", color: "#854d0e", fontSize: "10px", fontWeight: 800, cursor: "pointer" }}
+                  >
+                    + Nuevo Plan
+                  </button>
+                </div>
               </td>
             </tr>
             {openSections.plan && (
               <>
-                {!hiddenRows["plan_tipo"] && (
-                <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  {renderLeftLabel("plan_tipo", "Tipo Contenido")}
-                  {visibleDates.map((f) => (
-                    <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
-                      <input
-                        type="text"
-                        placeholder="Tipo..."
-                        value={planByDate[f]?.tipoContenido || ""}
-                        onChange={(e) => updateDayPlan(f, "tipoContenido", e.target.value)}
-                        style={{ width: "100%", border: "none", background: "transparent", fontSize: "10px", fontWeight: 700, textAlign: "center", outline: "none" }}
-                      />
+                {plans.length === 0 ? (
+                  <tr>
+                    <td colSpan={visibleDates.length + 1 + (showTotalCol ? 1 : 0)} style={{ padding: "10px", textAlign: "center", fontSize: "11px", color: "#64748b" }}>
+                      Pulsa <strong>+ Nuevo Plan</strong> para crear un plan con contenidos y acciones.
                     </td>
-                  ))}
-                  {showTotalCol && <td style={{ background: "#fefce8" }} />}
-                </tr>
-                )}
-                {!hiddenRows["plan_contenido"] && (
-                <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  {renderLeftLabel("plan_contenido", "Contenido")}
-                  {visibleDates.map((f) => (
-                    <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
-                      <input
-                        type="text"
-                        placeholder="Contenido..."
-                        value={planByDate[f]?.contenido || ""}
-                        onChange={(e) => updateDayPlan(f, "contenido", e.target.value)}
-                        style={{ width: "100%", border: "none", background: "transparent", fontSize: "10px", textAlign: "center", outline: "none" }}
-                      />
-                    </td>
-                  ))}
-                  {showTotalCol && <td style={{ background: "#fefce8" }} />}
-                </tr>
-                )}
-                {!hiddenRows["plan_hecho"] && (
-                <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  {renderLeftLabel("plan_hecho", "Hecho")}
-                  {visibleDates.map((f) => (
-                    <td key={f} style={{ padding: "2px", textAlign: "center", borderRight: "1px solid #e2e8f0", background: planByDate[f]?.hecho ? "#f0fdf4" : "transparent" }}>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(planByDate[f]?.hecho)}
-                        onChange={(e) => updateDayPlan(f, "hecho", e.target.checked)}
-                      />
-                    </td>
-                  ))}
-                  {showTotalCol && <td style={{ background: "#fefce8" }} />}
-                </tr>
-                )}
-                {!hiddenRows["plan_com"] && (
-                <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-                  {renderLeftLabel("plan_com", "Comentarios")}
-                  {visibleDates.map((f) => (
-                    <td key={f} style={{ padding: "2px", borderRight: "1px solid #e2e8f0" }}>
-                      <input
-                        type="text"
-                        placeholder="Obs..."
-                        value={planByDate[f]?.comentario || ""}
-                        onChange={(e) => updateDayPlan(f, "comentario", e.target.value)}
-                        style={{ width: "100%", border: "none", background: "transparent", fontSize: "9.5px", textAlign: "center", outline: "none", color: "#475569" }}
-                      />
-                    </td>
-                  ))}
-                  {showTotalCol && <td style={{ background: "#fefce8" }} />}
-                </tr>
+                  </tr>
+                ) : (
+                  plans.map((pl) => (
+                    <React.Fragment key={pl.id}>
+                      {/* FILA DE PLAN (NOMBRE + INICIO/FIN + +CONTENIDO) */}
+                      <tr style={{ background: "#fefce8", borderBottom: "1px solid #fde047" }}>
+                        <td colSpan={visibleDates.length + 1 + (showTotalCol ? 1 : 0)} style={{ padding: "4px 8px" }}>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                              <span style={{ fontSize: "10px", fontWeight: 900, color: "#854d0e" }}>PLAN:</span>
+                              <input
+                                type="text"
+                                value={pl.nombre}
+                                onChange={(e) => updatePlanField(pl.id, "nombre", e.target.value)}
+                                style={{ border: "1px solid #fde047", borderRadius: "4px", padding: "2px 6px", fontSize: "10.5px", fontWeight: 800, color: "#0f172a", background: "#ffffff", width: "160px" }}
+                              />
+                              <span style={{ fontSize: "9.5px", color: "#854d0e", fontWeight: 700 }}>Inicio:</span>
+                              <input type="date" value={pl.inicio} onChange={(e) => updatePlanField(pl.id, "inicio", e.target.value)} style={{ fontSize: "9.5px", border: "1px solid #fde047", borderRadius: "4px", padding: "1px 4px", background: "#ffffff" }} />
+                              <span style={{ fontSize: "9.5px", color: "#854d0e", fontWeight: 700 }}>Fin:</span>
+                              <input type="date" value={pl.fin} onChange={(e) => updatePlanField(pl.id, "fin", e.target.value)} style={{ fontSize: "9.5px", border: "1px solid #fde047", borderRadius: "4px", padding: "1px 4px", background: "#ffffff" }} />
+                            </div>
+                            <div className="no-print-plan" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                              <button type="button" onClick={() => addContenido(pl.id)} style={{ padding: "2px 7px", borderRadius: "4px", border: "1px solid #2563eb", background: "#eff6ff", color: "#1e3a8a", fontSize: "9.5px", fontWeight: 800, cursor: "pointer" }}>
+                                + Contenido
+                              </button>
+                              <button type="button" onClick={() => removePlan(pl.id)} title="Eliminar plan" style={{ border: "none", background: "transparent", color: "#dc2626", fontSize: "11px", fontWeight: 900, cursor: "pointer" }}>
+                                ✕
+                              </button>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+
+                      {/* CONTENIDOS DEL PLAN */}
+                      {pl.contenidos.map((ct) => (
+                        <React.Fragment key={ct.id}>
+                          <tr style={{ background: "#f8fafc", borderBottom: "1px solid #cbd5e1" }}>
+                            <td colSpan={visibleDates.length + 1 + (showTotalCol ? 1 : 0)} style={{ padding: "3px 8px 3px 16px" }}>
+                              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px" }}>
+                                <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                                  <span style={{ fontSize: "9.5px", fontWeight: 800, color: "#1e3a8a" }}>CONTENIDO:</span>
+                                  <input
+                                    type="text"
+                                    value={ct.nombre}
+                                    onChange={(e) => updateContenidoName(pl.id, ct.id, e.target.value)}
+                                    style={{ border: "1px solid #cbd5e1", borderRadius: "4px", padding: "1px 6px", fontSize: "10px", fontWeight: 700, color: "#0f172a", background: "#ffffff", width: "180px" }}
+                                  />
+                                </div>
+                                <div className="no-print-plan" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                                  <button type="button" onClick={() => addAccion(pl.id, ct.id)} style={{ padding: "1px 6px", borderRadius: "4px", border: "1px solid #16a34a", background: "#f0fdf4", color: "#166534", fontSize: "9.5px", fontWeight: 800, cursor: "pointer" }}>
+                                    + Acción
+                                  </button>
+                                  <button type="button" onClick={() => removeContenido(pl.id, ct.id)} title="Eliminar contenido" style={{ border: "none", background: "transparent", color: "#94a3b8", fontSize: "10px", fontWeight: 800, cursor: "pointer" }}>
+                                    ✕
+                                  </button>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+
+                          {/* ACCIONES DEL CONTENIDO (UNA FILA POR ACCIÓN) */}
+                          {ct.acciones.map((ac) => {
+                            const totalHecho = visibleDates.reduce((acc, f) => acc + (ac.hechoPorDia[f] ? 1 : 0), 0);
+                            return (
+                              <tr key={ac.id} style={{ borderBottom: "1px solid #e2e8f0" }}>
+                                <td style={stickyLeftStyle}>
+                                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "2px" }}>
+                                    <input
+                                      type="text"
+                                      value={ac.nombre}
+                                      onChange={(e) => updateAccion(pl.id, ct.id, ac.id, (prev) => ({ ...prev, nombre: e.target.value }))}
+                                      style={{ width: "100%", border: "none", background: "transparent", fontSize: "9.5px", fontWeight: 700, color: "#0f172a", outline: "none" }}
+                                    />
+                                    <button
+                                      type="button"
+                                      className="no-print-plan"
+                                      onClick={() => removeAccion(pl.id, ct.id, ac.id)}
+                                      title="Eliminar acción"
+                                      style={{ border: "none", background: "transparent", color: "#94a3b8", fontSize: "9px", cursor: "pointer", padding: "0 2px" }}
+                                    >
+                                      ✕
+                                    </button>
+                                  </div>
+                                </td>
+                                {visibleDates.map((f) => {
+                                  const inPlanRange = (!pl.inicio || f >= pl.inicio) && (!pl.fin || f <= pl.fin);
+                                  if (!inPlanRange) {
+                                    return (
+                                      <td key={f} style={{ padding: "2px", textAlign: "center", borderRight: "1px solid #e2e8f0", background: "#f8fafc", color: "#cbd5e1", fontSize: "9px" }}>
+                                        -
+                                      </td>
+                                    );
+                                  }
+                                  const checked = Boolean(ac.hechoPorDia[f]);
+                                  const com = ac.comentarioPorDia[f] || "";
+                                  return (
+                                    <td key={f} style={{ padding: "2px 3px", borderRight: "1px solid #e2e8f0", background: checked ? "#f0fdf4" : "#ffffff", verticalAlign: "middle" }}>
+                                      <div style={{ display: "flex", alignItems: "center", gap: "3px" }}>
+                                        <input
+                                          type="checkbox"
+                                          checked={checked}
+                                          onChange={(e) =>
+                                            updateAccion(pl.id, ct.id, ac.id, (prev) => ({
+                                              ...prev,
+                                              hechoPorDia: { ...prev.hechoPorDia, [f]: e.target.checked },
+                                            }))
+                                          }
+                                        />
+                                        <input
+                                          type="text"
+                                          placeholder="Obs..."
+                                          value={com}
+                                          onChange={(e) =>
+                                            updateAccion(pl.id, ct.id, ac.id, (prev) => ({
+                                              ...prev,
+                                              comentarioPorDia: { ...prev.comentarioPorDia, [f]: e.target.value },
+                                            }))
+                                          }
+                                          style={{ width: "100%", border: "none", background: "transparent", fontSize: "9px", color: "#334155", outline: "none" }}
+                                        />
+                                      </div>
+                                    </td>
+                                  );
+                                })}
+                                {showTotalCol && (
+                                  <td style={{ padding: "3px 4px", fontSize: "10px", textAlign: "center", fontWeight: 800, color: "#166534", background: "#fefce8" }}>
+                                    {totalHecho > 0 ? totalHecho : "-"}
+                                  </td>
+                                )}
+                              </tr>
+                            );
+                          })}
+                        </React.Fragment>
+                      ))}
+                    </React.Fragment>
+                  ))
                 )}
               </>
             )}
