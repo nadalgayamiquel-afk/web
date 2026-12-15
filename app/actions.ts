@@ -1223,7 +1223,15 @@ export async function getGpsTareasFromSheet(): Promise<Record<string, string[]>>
   try {
     const activeClub = clubKeyword(await getActiveClubName());
     if (activeClub && activeClub !== "europa") return result;
-    const url = "https://docs.google.com/spreadsheets/d/1Q_jYilNR1KQk3YSmugbYXbeW8xdWUqQlWtcDJ2Np9JA/export?format=csv&gid=0";
+    let url = "https://docs.google.com/spreadsheets/d/1Q_jYilNR1KQk3YSmugbYXbeW8xdWUqQlWtcDJ2Np9JA/export?format=csv&gid=0";
+    try {
+      const extLinks = await getExternalLinksBBDD();
+      if (extLinks?.gps?.url) {
+        const u = extLinks.gps.url.trim();
+        const m = u.match(/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+        if (m) url = `https://docs.google.com/spreadsheets/d/${m[1]}/export?format=csv&gid=0`;
+      }
+    } catch {}
     const https = require("https");
     const fetchCsvText = (targetUrl: string, hops = 0): Promise<string> =>
       new Promise((resolve, reject) => {
