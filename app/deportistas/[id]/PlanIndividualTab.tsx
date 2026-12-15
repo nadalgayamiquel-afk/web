@@ -292,6 +292,12 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
             localStorage.setItem(`plan_individual_structured_${jugador.id}`, JSON.stringify(cfg.individualPlans));
           } catch {}
         }
+        if (cfg && cfg.plannedTargets && typeof cfg.plannedTargets === "object") {
+          setPlannedTargets(cfg.plannedTargets);
+          try {
+            localStorage.setItem(`plan_ind_targets_${jugador.id}`, JSON.stringify(cfg.plannedTargets));
+          } catch {}
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -302,17 +308,18 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
   useEffect(() => {
     try {
       localStorage.setItem(`plan_individual_structured_${jugador.id}`, JSON.stringify(plans));
+      localStorage.setItem(`plan_ind_targets_${jugador.id}`, JSON.stringify(plannedTargets));
     } catch {}
     if (!cloudLoadedRef.current) return;
     const t = setTimeout(() => {
       getPlayerProfileConfigServer(jugador.id)
         .then((existing: any) =>
-          savePlayerProfileConfigServer(jugador.id, { ...(existing || {}), individualPlans: plans })
+          savePlayerProfileConfigServer(jugador.id, { ...(existing || {}), individualPlans: plans, plannedTargets })
         )
         .catch(() => {});
     }, 800);
     return () => clearTimeout(t);
-  }, [plans, jugador.id]);
+  }, [plans, plannedTargets, jugador.id]);
 
   const addPlan = () => {
     setPlans((prev) => [
