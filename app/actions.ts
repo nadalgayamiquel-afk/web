@@ -1285,6 +1285,13 @@ export async function getGpsTareasFromSheet(): Promise<Record<string, string[]>>
       if (!result[key]) result[key] = [];
       if (!result[key].includes(tarea)) result[key].push(tarea);
     }
+    console.log("[getGpsTareasFromSheet]", {
+      status: resp.status,
+      lines: lines.length,
+      keys: Object.keys(result).length,
+      sample: Object.entries(result).slice(0, 2),
+      firstLine: lines[0]?.slice(0, 120),
+    });
   } catch (err) {
     console.warn("getGpsTareasFromSheet error:", err);
   }
