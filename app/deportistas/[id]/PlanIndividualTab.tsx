@@ -1005,7 +1005,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
             {/* 2. CARGA EXTERNA */}
             <tr className={!openSections.externa ? "no-print-plan" : ""} onClick={() => toggleSection("externa")}>
               <td colSpan={visibleDates.length + 1} style={sectionHeaderStyle("#dbeafe", "#1e3a8a")}>
-                {openSections.externa ? "▼" : "▶"} ⚡ CARGA EXTERNA
+                {openSections.externa ? "▼" : "▶"} ⚡ CARGA EXTERNA EN CAMPO
               </td>
             </tr>
             {openSections.externa && (
