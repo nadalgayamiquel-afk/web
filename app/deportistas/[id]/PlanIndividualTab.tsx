@@ -984,6 +984,21 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                     </tr>
                   ) : null
                 )}
+                {!hiddenRows["ctx_com_semana"] && (
+                  <tr style={{ borderBottom: "1px solid #e2e8f0", background: "#f8fafc" }}>
+                    {renderLeftLabel("ctx_com_semana", "Com. Semana")}
+                    <td colSpan={visibleDates.length} style={{ padding: "3px 6px", borderRight: "1px solid #e2e8f0" }}>
+                      <textarea
+                        rows={2}
+                        placeholder="Intención / objetivo de la semana..."
+                        value={plannedTargets[`weekCom_${rangeStart}`] || ""}
+                        onChange={(e) => setTargetVal(`weekCom_${rangeStart}`, e.target.value)}
+                        style={{ width: "100%", border: "none", background: "transparent", fontSize: "10px", lineHeight: "1.3", color: "#0f172a", outline: "none", resize: "none", padding: 0, display: "block" }}
+                      />
+                    </td>
+                    {showTotalCol && <td style={{ background: "#f8fafc" }} />}
+                  </tr>
+                )}
               </>
             )}
 
