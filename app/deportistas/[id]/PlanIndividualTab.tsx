@@ -135,6 +135,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
   };
 
   const [viewMode, setViewMode] = useState<"microciclo" | "mesociclo" | "temporada">("microciclo");
+  const [nameDisplayMode, setNameDisplayMode] = useState<"apodo" | "nombre" | "ambos">("ambos");
   const [rangeStart, setRangeStart] = useState<string>(() => getMondaySunday().mon);
   const [rangeEnd, setRangeEnd] = useState<string>(() => getMondaySunday().sun);
 
@@ -547,7 +548,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-      <style>{`@media print { @page { size: landscape; margin: 5mm; } body { zoom: 0.82; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .no-print-plan { display: none !important; } .plan-obs-input::placeholder { color: transparent !important; } .plan-report-input { border: none !important; background: transparent !important; padding: 0 !important; } .plan-report-input::-webkit-calendar-picker-indicator { display: none !important; } }`}</style>
+      <style>{`@media print { @page { size: landscape; margin: 5mm; } body { zoom: 0.82; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .no-print-plan { display: none !important; } .print-only-plan { display: inline-block !important; } .plan-obs-input::placeholder { color: transparent !important; } .plan-report-input { border: none !important; background: transparent !important; padding: 0 !important; } .plan-report-input::-webkit-calendar-picker-indicator { display: none !important; } }`}</style>
       {/* CABECERA COMPACTA CON FOTO + CONTROLES */}
       <div
         style={{
@@ -574,8 +575,18 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
               </div>
             )}
             <div>
-              <div style={{ fontSize: "14px", fontWeight: 900 }}>
-                {jugador.nombre} {jugador.apodo ? `(${jugador.apodo})` : ""}
+              <div
+                onClick={() => setNameDisplayMode((m) => (m === "ambos" ? "apodo" : m === "apodo" ? "nombre" : "ambos"))}
+                title="Pulsa para cambiar entre Nombre, Apodo o Ambos"
+                style={{ fontSize: "14px", fontWeight: 900, cursor: "pointer" }}
+              >
+                {nameDisplayMode === "apodo"
+                  ? (jugador.apodo || jugador.nombre)
+                  : nameDisplayMode === "nombre"
+                  ? jugador.nombre
+                  : jugador.apodo && jugador.apodo !== jugador.nombre
+                  ? `${jugador.nombre} · ${jugador.apodo}`
+                  : jugador.nombre}
               </div>
               <div style={{ fontSize: "11px", opacity: 0.85 }}>
                 {jugador.posicion || "Sin posición"} · {jugador.equipo || "CE Europa"} {age ? `· ${age} años` : ""}
@@ -615,7 +626,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                 ▶
               </button>
             </div>
-            <div style={{ display: "inline-flex", background: "rgba(255,255,255,0.12)", borderRadius: "6px", padding: "2px" }}>
+            <div className="no-print-plan" style={{ display: "inline-flex", background: "rgba(255,255,255,0.12)", borderRadius: "6px", padding: "2px" }}>
               {(["microciclo", "mesociclo", "temporada"] as const).map((m) => (
                 <button
                   key={m}
@@ -735,6 +746,9 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                 </div>
               )}
             </div>
+            <span className="print-only-plan" style={{ display: "none", fontSize: "11px", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.5px", color: "#ffffff" }}>
+              {viewMode}
+            </span>
           </div>
         </div>
 
