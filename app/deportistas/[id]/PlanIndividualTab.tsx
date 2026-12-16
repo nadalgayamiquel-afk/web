@@ -1362,7 +1362,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                                   const com = ac.comentarioPorDia[f] || "";
                                   return (
                                     <td key={f} style={{ padding: "2px 3px", borderRight: "1px solid #e2e8f0", background: checked ? "#dbeafe" : "#ffffff", verticalAlign: "middle" }}>
-                                      <div style={{ display: "flex", alignItems: "center", gap: "3px" }}>
+                                      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "3px" }}>
                                         <input
                                           type="checkbox"
                                           className="no-print-plan"
@@ -1385,7 +1385,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                                               comentarioPorDia: { ...prev.comentarioPorDia, [f]: e.target.value },
                                             }))
                                           }
-                                          style={{ width: "100%", border: "none", background: "transparent", fontSize: "9px", color: "#334155", outline: "none" }}
+                                          style={{ width: "100%", border: "none", background: "transparent", fontSize: "9px", color: "#334155", outline: "none", textAlign: "center" }}
                                         />
                                       </div>
                                     </td>
