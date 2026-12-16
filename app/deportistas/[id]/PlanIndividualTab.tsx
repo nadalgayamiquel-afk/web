@@ -681,7 +681,16 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                     type="button"
                     onClick={() => {
                       setShowMoreMenu(false);
-                      setTimeout(() => window.print(), 100);
+                      const prevTitle = document.title;
+                      const safeName = String(jugador.nombre || jugador.apodo || "Jugador").trim().replace(/\s+/g, "_");
+                      const ddmmyyyy = rangeStart ? `${rangeStart.slice(8, 10)}/${rangeStart.slice(5, 7)}/${rangeStart.slice(0, 4)}` : "";
+                      document.title = `${safeName}_Plan_Individual_Semana_${ddmmyyyy}`;
+                      setTimeout(() => {
+                        window.print();
+                        setTimeout(() => {
+                          document.title = prevTitle;
+                        }, 1000);
+                      }, 100);
                     }}
                     style={{ padding: "6px 8px", borderRadius: "6px", border: "none", background: "#eff6ff", color: "#1e3a8a", fontWeight: 800, cursor: "pointer", textAlign: "left" }}
                   >
