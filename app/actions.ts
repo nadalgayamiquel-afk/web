@@ -638,7 +638,8 @@ export async function syncGoogleSheetGpsData() {
     };
 
     const header = parseLine(lines[0]);
-    const rawRows = lines.slice(1).map((l: string) => {
+    const dataLines = lines.length > 601 ? lines.slice(-600) : lines.slice(1);
+    const rawRows = dataLines.map((l: string) => {
       const cols = parseLine(l);
       const obj: Record<string, string> = {};
       header.forEach((h: string, idx: number) => {
