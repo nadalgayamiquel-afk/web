@@ -1119,18 +1119,6 @@ export async function syncGoogleSheetGpsData() {
           tareas: tasksParsed,
         };
 
-        const tareasSet = new Set<string>();
-        rows.forEach((rw: any) => {
-          const tVal = String(getRowCol(rw, ["tarea", "drill", "task", "ejercicio"], 8) || "").trim();
-          const low = tVal.toLowerCase();
-          if (tVal && low !== "total" && low !== "session" && low !== "sesión" && low !== "full") {
-            tareasSet.add(tVal);
-          }
-        });
-        if (tareasSet.size > 0) {
-          mainMetrics.tareas_desglose = Array.from(tareasSet);
-        }
-
         const newRecord = {
           jugador_id: player.id,
           fecha: isoDate,
