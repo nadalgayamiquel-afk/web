@@ -547,7 +547,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-      <style>{`@media print { @page { size: landscape; margin: 5mm; } body { zoom: 0.82; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .no-print-plan { display: none !important; } .plan-obs-input::placeholder { color: transparent !important; } }`}</style>
+      <style>{`@media print { @page { size: landscape; margin: 5mm; } body { zoom: 0.82; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .no-print-plan { display: none !important; } .plan-obs-input::placeholder { color: transparent !important; } .plan-report-input { border: none !important; background: transparent !important; padding: 0 !important; } .plan-report-input::-webkit-calendar-picker-indicator { display: none !important; } }`}</style>
       {/* CABECERA COMPACTA CON FOTO + CONTROLES */}
       <div
         style={{
@@ -1261,14 +1261,15 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                               <span style={{ fontSize: "10px", fontWeight: 900, color: "#854d0e" }}>PLAN:</span>
                               <input
                                 type="text"
+                                className="plan-report-input"
                                 value={pl.nombre}
                                 onChange={(e) => updatePlanField(pl.id, "nombre", e.target.value)}
                                 style={{ border: "1px solid #fde047", borderRadius: "4px", padding: "2px 6px", fontSize: "10.5px", fontWeight: 800, color: "#0f172a", background: "#ffffff", width: "160px" }}
                               />
                               <span style={{ fontSize: "9.5px", color: "#854d0e", fontWeight: 700 }}>Inicio:</span>
-                              <input type="date" value={pl.inicio} onChange={(e) => updatePlanField(pl.id, "inicio", e.target.value)} style={{ fontSize: "9.5px", border: "1px solid #fde047", borderRadius: "4px", padding: "1px 4px", background: "#ffffff" }} />
+                              <input type="date" className="plan-report-input" value={pl.inicio} onChange={(e) => updatePlanField(pl.id, "inicio", e.target.value)} style={{ fontSize: "9.5px", border: "1px solid #fde047", borderRadius: "4px", padding: "1px 4px", background: "#ffffff" }} />
                               <span style={{ fontSize: "9.5px", color: "#854d0e", fontWeight: 700 }}>Fin:</span>
-                              <input type="date" value={pl.fin} onChange={(e) => updatePlanField(pl.id, "fin", e.target.value)} style={{ fontSize: "9.5px", border: "1px solid #fde047", borderRadius: "4px", padding: "1px 4px", background: "#ffffff" }} />
+                              <input type="date" className="plan-report-input" value={pl.fin} onChange={(e) => updatePlanField(pl.id, "fin", e.target.value)} style={{ fontSize: "9.5px", border: "1px solid #fde047", borderRadius: "4px", padding: "1px 4px", background: "#ffffff" }} />
                             </div>
                             <div className="no-print-plan" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                               <button type="button" onClick={() => addContenido(pl.id)} style={{ padding: "2px 7px", borderRadius: "4px", border: "1px solid #2563eb", background: "#eff6ff", color: "#1e3a8a", fontSize: "9.5px", fontWeight: 800, cursor: "pointer" }}>
@@ -1292,6 +1293,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                                   <span style={{ fontSize: "9.5px", fontWeight: 800, color: "#1e3a8a" }}>CONTENIDO:</span>
                                   <input
                                     type="text"
+                                    className="plan-report-input"
                                     value={ct.nombre}
                                     onChange={(e) => updateContenidoName(pl.id, ct.id, e.target.value)}
                                     style={{ border: "1px solid #cbd5e1", borderRadius: "4px", padding: "1px 6px", fontSize: "10px", fontWeight: 700, color: "#0f172a", background: "#ffffff", width: "180px" }}
