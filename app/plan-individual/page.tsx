@@ -50,7 +50,7 @@ export default function PlanIndividualPage() {
   return (
     <div style={{ minHeight: "100vh", background: "#f1f5f9", padding: "10px 14px" }}>
       <div style={{ width: "100%", margin: "0 auto", display: "flex", flexDirection: "column", gap: "10px" }}>
-        <div style={{ background: "#ffffff", borderRadius: "12px", border: "1px solid #cbd5e1", padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+        <div className="no-print-plan" style={{ background: "#ffffff", borderRadius: "12px", border: "1px solid #cbd5e1", padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
             <Link href="/" style={{ padding: "6px 12px", borderRadius: "8px", background: "#f1f5f9", color: "#0f172a", fontWeight: 700, fontSize: "12px", textDecoration: "none" }}>
               ← Menú

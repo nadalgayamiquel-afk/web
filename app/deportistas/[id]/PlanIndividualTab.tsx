@@ -547,7 +547,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-      <style>{`@media print { @page { size: landscape; margin: 8mm; } .no-print-plan { display: none !important; } }`}</style>
+      <style>{`@media print { @page { size: landscape; margin: 5mm; } body { zoom: 0.82; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .no-print-plan { display: none !important; } }`}</style>
       {/* CABECERA COMPACTA CON FOTO + CONTROLES */}
       <div
         style={{
