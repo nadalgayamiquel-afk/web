@@ -31,10 +31,10 @@ export function ReportNav() {
         }
         router.refresh();
       } else {
-        setSyncFeedback("Error al sincronizar");
+        setSyncFeedback((res as any)?.error ? `Error: ${(res as any).error}` : "Error al sincronizar");
       }
-    } catch {
-      setSyncFeedback("Error al sincronizar");
+    } catch (err: any) {
+      setSyncFeedback(err?.message ? `Error: ${err.message}` : "Error al sincronizar");
     } finally {
       setIsSyncing(false);
       setTimeout(() => {
