@@ -1147,11 +1147,12 @@ export async function syncGoogleSheetGpsData() {
       if (allProcessedRecords.length > 0 && allDatesArray.length > 0) {
         try {
           await supabase.from("gps_datos").delete().in("fecha", allDatesArray);
-          const chunkSize = 200;
+          const chunkSize = 250;
+          const chunks: any[][] = [];
           for (let i = 0; i < allProcessedRecords.length; i += chunkSize) {
-            const chunk = allProcessedRecords.slice(i, i + chunkSize);
-            await supabase.from("gps_datos").insert(chunk);
+            chunks.push(allProcessedRecords.slice(i, i + chunkSize));
           }
+          await Promise.all(chunks.map((chunk) => supabase.from("gps_datos").insert(chunk)));
         } catch (insErr) {
           console.warn("Supabase insert note:", insErr);
         }
