@@ -1206,6 +1206,7 @@ export async function syncGpsDatabaseWeb() {
 
     return {
       success: Boolean(sheetRes.success || downloadsRes.success),
+      error: (sheetRes as any)?.error || (downloadsRes as any)?.error,
       records: sheetRes.records || [],
       sheetRecords: sheetRes.totalRecords || 0,
       downloadsRecords: downloadsRes.totalRecords || 0,
