@@ -547,7 +547,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-      <style>{`@media print { @page { size: landscape; margin: 5mm; } body { zoom: 0.82; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .no-print-plan { display: none !important; } }`}</style>
+      <style>{`@media print { @page { size: landscape; margin: 5mm; } body { zoom: 0.82; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .no-print-plan { display: none !important; } .plan-obs-input::placeholder { color: transparent !important; } }`}</style>
       {/* CABECERA COMPACTA CON FOTO + CONTROLES */}
       <div
         style={{
@@ -1345,10 +1345,11 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                                   const checked = Boolean(ac.hechoPorDia[f]);
                                   const com = ac.comentarioPorDia[f] || "";
                                   return (
-                                    <td key={f} style={{ padding: "2px 3px", borderRight: "1px solid #e2e8f0", background: checked ? "#f0fdf4" : "#ffffff", verticalAlign: "middle" }}>
+                                    <td key={f} style={{ padding: "2px 3px", borderRight: "1px solid #e2e8f0", background: checked ? "#dbeafe" : "#ffffff", verticalAlign: "middle" }}>
                                       <div style={{ display: "flex", alignItems: "center", gap: "3px" }}>
                                         <input
                                           type="checkbox"
+                                          className="no-print-plan"
                                           checked={checked}
                                           onChange={(e) =>
                                             updateAccion(pl.id, ct.id, ac.id, (prev) => ({
@@ -1359,6 +1360,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                                         />
                                         <input
                                           type="text"
+                                          className="plan-obs-input"
                                           placeholder="Obs..."
                                           value={com}
                                           onChange={(e) =>
