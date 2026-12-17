@@ -83,7 +83,7 @@ export default function PlanIndividualPage() {
             Cargando datos del deportista...
           </div>
         ) : activeJugador ? (
-          <PlanIndividualTab jugador={activeJugador} gpsRecords={gpsRecords} sesionesDia={sesionesDia} estadoDiario={estadoDiario} sheetTareasMap={sheetTareasMap} fuerzaMatrix={fuerzaMatrix} />
+          <PlanIndividualTab key={activeJugador.id} jugador={activeJugador} gpsRecords={gpsRecords} sesionesDia={sesionesDia} estadoDiario={estadoDiario} sheetTareasMap={sheetTareasMap} fuerzaMatrix={fuerzaMatrix} />
         ) : (
           <div style={{ padding: "40px", textAlign: "center", color: "#64748b", fontWeight: 700 }}>
             No hay deportistas activos para el equipo seleccionado.
