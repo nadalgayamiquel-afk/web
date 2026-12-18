@@ -1133,6 +1133,66 @@ export default function GimnasioMatrixClient({
     }, 60);
   };
 
+  const [showBulkPasteGym, setShowBulkPasteGym] = useState(false);
+  const [bulkPasteGymText, setBulkPasteGymText] = useState('');
+
+  const handleImportBulkEjercicios = () => {
+    if (!modalSesion || !bulkPasteGymText.trim()) return;
+    const lines = bulkPasteGymText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const nuevos: GimnasioEjercicio[] = lines.map((line, idx) => {
+      let nombre = line;
+      let series = '';
+      let reps = '';
+      let pesoKg = '';
+
+      if (line.includes('\t') || line.includes(';') || line.includes('|')) {
+        const sep = line.includes('\t') ? '\t' : line.includes(';') ? ';' : '|';
+        const parts = line.split(sep).map((p) => p.trim());
+        nombre = parts[0] || '';
+        if (parts[1] && /^\d+x\d+/i.test(parts[1])) {
+          const [s, r] = parts[1].toLowerCase().split('x');
+          series = s || '';
+          reps = r || '';
+          pesoKg = parts[2] || '';
+        } else {
+          series = parts[1] || '';
+          reps = parts[2] || '';
+          pesoKg = parts[3] || '';
+        }
+      } else {
+        const m = line.match(/^(.*?)\s+(\d+)\s*[xX×]\s*(\d+(?:-\d+)?)(?:\s+(.+))?$/);
+        if (m) {
+          nombre = m[1].trim();
+          series = m[2];
+          reps = m[3];
+          pesoKg = (m[4] || '').trim();
+        }
+      }
+
+      return {
+        id: 'ej_' + Date.now() + '_' + idx,
+        bloque: 'PP',
+        nombre,
+        grupoMuscular: '',
+        series,
+        reps,
+        pesoKg,
+        rpe: null,
+        material: '',
+        velocidad: '',
+        notas: '',
+        showNotas: false,
+        variablesPersonalizadas: {},
+        monitorizado: false,
+        tipoSensor: 'ENCODER',
+      };
+    });
+
+    setModalSesion({ ...modalSesion, ejercicios: [...modalSesion.ejercicios, ...nuevos] });
+    setBulkPasteGymText('');
+    setShowBulkPasteGym(false);
+  };
+
   // Añadir ejercicio en modal (SERIES Y REPS EN BLANCO)
   const handleAddEjercicio = () => {
     if (!modalSesion) return;
@@ -2827,6 +2887,13 @@ export default function GimnasioMatrixClient({
                   >
                     <span>➕</span> Añadir Ejercicio
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowBulkPasteGym((v) => !v)}
+                    style={{ padding: '5px 10px', borderRadius: '5px', background: showBulkPasteGym ? '#dcfce7' : '#f1f5f9', color: showBulkPasteGym ? '#166534' : '#334155', border: '1px solid #cbd5e1', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    📋 Pegar Sesión (Excel/Texto)
+                  </button>
                   {clipboardEjercicio && (
                     <button
                       onClick={handlePegarFilaEjercicio}
@@ -2836,6 +2903,28 @@ export default function GimnasioMatrixClient({
                     </button>
                   )}
                 </div>
+                {showBulkPasteGym && (
+                  <div style={{ marginTop: '8px', padding: '10px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #cbd5e1', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ fontSize: '11px', fontWeight: 700, color: '#334155' }}>
+                      Pega desde Excel (Ejercicio | Series | Reps | Kg) o texto (ej: <code>Sentadilla 3x8 60kg</code>), un ejercicio por línea:
+                    </div>
+                    <textarea
+                      rows={4}
+                      value={bulkPasteGymText}
+                      onChange={(e) => setBulkPasteGymText(e.target.value)}
+                      placeholder={"Sentadilla\t3\t8\t60kg\nNordics 3x6\nBici 15min"}
+                      style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '11.5px', fontFamily: 'monospace' }}
+                    />
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+                      <button type="button" onClick={() => setShowBulkPasteGym(false)} style={{ padding: '4px 10px', borderRadius: '5px', border: '1px solid #cbd5e1', background: '#ffffff', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>
+                        Cancelar
+                      </button>
+                      <button type="button" onClick={handleImportBulkEjercicios} style={{ padding: '4px 12px', borderRadius: '5px', border: 'none', background: '#16a34a', color: '#ffffff', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}>
+                        ✓ Importar Ejercicios
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* + VARIABLE CON MATERIAL PROMINENTE */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', position: 'relative' }}>
