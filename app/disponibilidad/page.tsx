@@ -375,6 +375,9 @@ const pitchPositions = getPitchPositions("3-6-1");
 // Resolver la posición táctica en el campo basándose estrictamente en el perfil del deportista (j.posicion)
 function resolvePitchPosition(j: any): string {
   if (j && j.nombre && j.nombre.toUpperCase().includes("ANGEL")) return "LATERAL_DER";
+  const fullName = `${j?.nombre || ""} ${j?.apodo || ""}`.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (fullName.includes("CARDELUS")) return "PIVOTE_DER";
+  if (fullName.includes("PABLO")) return "CENTRAL_DER";
   const posicionRaw = j?.posicion;
   if (!posicionRaw) return "DELANTERO";
   const pos = posicionRaw.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
