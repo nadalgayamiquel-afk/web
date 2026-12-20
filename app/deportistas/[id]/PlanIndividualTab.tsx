@@ -1258,14 +1258,27 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
             </tr>
             {openSections.plan && (
               <>
-                {plans.length === 0 ? (
-                  <tr>
-                    <td colSpan={visibleDates.length + 1 + (showTotalCol ? 1 : 0)} style={{ padding: "10px", textAlign: "center", fontSize: "11px", color: "#64748b" }}>
-                      Pulsa <strong>+ Nuevo Plan</strong> para crear un plan con contenidos y acciones.
-                    </td>
-                  </tr>
-                ) : (
-                  plans.map((pl) => (
+                {(() => {
+                  const visiblePlans = plans.filter((pl) => (!pl.inicio || !rangeEnd || pl.inicio <= rangeEnd) && (!pl.fin || !rangeStart || pl.fin >= rangeStart));
+                  if (plans.length === 0) {
+                    return (
+                      <tr>
+                        <td colSpan={visibleDates.length + 1 + (showTotalCol ? 1 : 0)} style={{ padding: "10px", textAlign: "center", fontSize: "11px", color: "#64748b" }}>
+                          Pulsa <strong>+ Nuevo Plan</strong> para crear un plan con contenidos y acciones.
+                        </td>
+                      </tr>
+                    );
+                  }
+                  if (visiblePlans.length === 0) {
+                    return (
+                      <tr>
+                        <td colSpan={visibleDates.length + 1 + (showTotalCol ? 1 : 0)} style={{ padding: "10px", textAlign: "center", fontSize: "11px", color: "#64748b" }}>
+                          No hay planes activos en estas fechas ({rangeStart} - {rangeEnd}).
+                        </td>
+                      </tr>
+                    );
+                  }
+                  return visiblePlans.map((pl) => (
                     <React.Fragment key={pl.id}>
                       {/* FILA DE PLAN (NOMBRE + INICIO/FIN + +CONTENIDO) */}
                       <tr style={{ background: "#fefce8", borderBottom: "1px solid #fde047" }}>
@@ -1402,8 +1415,8 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                         </React.Fragment>
                       ))}
                     </React.Fragment>
-                  ))
-                )}
+                  ));
+                })()}
               </>
             )}
           </tbody>
