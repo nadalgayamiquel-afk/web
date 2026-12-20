@@ -7195,7 +7195,18 @@ export async function saveFuerzaSesionesBatch(rows: Array<Omit<FuerzaBBDDRow, 'i
         return `${p.jugador_id || 'null'}_${c.fecha}_${c.nombreSesion}`;
       }));
 
-      const { data: existingRows } = await supabase.from('fuerza_sesiones').select('id, jugador_id, contenido');
+      const existingRows: any[] = [];
+      let from = 0;
+      while (true) {
+        const { data: chunk } = await supabase
+          .from('fuerza_sesiones')
+          .select('id, jugador_id, contenido')
+          .range(from, from + 999);
+        if (!chunk || chunk.length === 0) break;
+        existingRows.push(...chunk);
+        if (chunk.length < 1000) break;
+        from += 1000;
+      }
       const idsToDelete = (existingRows || []).filter(r => {
         let c: any = {};
         try { c = JSON.parse(r.contenido || '{}'); } catch(e) {}
@@ -7243,13 +7254,22 @@ export async function getFuerzaBBDDRows(desde?: string, hasta?: string, jugadorN
   const repClub = clubKeyword(await getActiveClubName());
 
   try {
-    const { data, error } = await supabase
-      .from('fuerza_sesiones')
-      .select('*, jugadores(nombre, apodo, cor_id, posicion, equipo)');
+    const data: any[] = [];
+    let from = 0;
+    while (true) {
+      const { data: chunk, error } = await supabase
+        .from('fuerza_sesiones')
+        .select('*, jugadores(nombre, apodo, cor_id, posicion, equipo)')
+        .range(from, from + 999);
 
-    if (error) {
-      console.error('[getFuerzaBBDDRows] Error fetching from Supabase:', error);
-      return [];
+      if (error) {
+        console.error('[getFuerzaBBDDRows] Error fetching from Supabase:', error);
+        return [];
+      }
+      if (!chunk || chunk.length === 0) break;
+      data.push(...chunk);
+      if (chunk.length < 1000) break;
+      from += 1000;
     }
 
     const rows: FuerzaBBDDRow[] = [];
