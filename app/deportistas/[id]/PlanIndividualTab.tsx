@@ -168,7 +168,8 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
   const [showMetricPicker, setShowMetricPicker] = useState<boolean>(false);
   const [showMoreMenu, setShowMoreMenu] = useState<boolean>(false);
   const [showTotalCol, setShowTotalCol] = useState<boolean>(true);
-  const [expandedGymDate, setExpandedGymDate] = useState<string | null>(null);
+  const [expandedGymDates, setExpandedGymDates] = useState<Record<string, boolean>>({});
+  const [gymFilterMode, setGymFilterMode] = useState<"all" | "pp">("all");
 
   // Secciones plegables (eje Y)
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
@@ -1125,7 +1126,43 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
             {/* 3. GIMNASIO */}
             <tr className={!openSections.gym ? "no-print-plan" : ""} onClick={() => toggleSection("gym")}>
               <td colSpan={visibleDates.length + 1} style={sectionHeaderStyle("#dcfce7", "#166534")}>
-                {openSections.gym ? "▼" : "▶"} 🏋️ GIMNASIO
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+                  <span>{openSections.gym ? "▼" : "▶"} 🏋️ GIMNASIO</span>
+                  <div className="no-print-plan" onClick={(e) => e.stopPropagation()} style={{ display: "inline-flex", gap: "4px" }}>
+                    <button
+                      type="button"
+                      onClick={() => setGymFilterMode("all")}
+                      style={{
+                        padding: "1px 7px",
+                        borderRadius: "4px",
+                        border: "1px solid #86efac",
+                        background: gymFilterMode === "all" ? "#166534" : "#ffffff",
+                        color: gymFilterMode === "all" ? "#ffffff" : "#166534",
+                        fontSize: "9.5px",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Sesión entera
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGymFilterMode("pp")}
+                      style={{
+                        padding: "1px 7px",
+                        borderRadius: "4px",
+                        border: "1px solid #86efac",
+                        background: gymFilterMode === "pp" ? "#166534" : "#ffffff",
+                        color: gymFilterMode === "pp" ? "#ffffff" : "#166534",
+                        fontSize: "9.5px",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Solo PP
+                    </button>
+                  </div>
+                </div>
               </td>
             </tr>
             {openSections.gym && !hiddenRows["gym_sesion"] && (
@@ -1134,28 +1171,38 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                 {visibleDates.map((f) => {
                   const matrixList = fuerzaMatrix?.[`${jugador.id}_${f}`] || fuerzaMatrix?.[f] || [];
                   const gs = matrixList[0] || gymSessions.find((s: any) => normalizeDateStr(s.fecha) === f);
-                  const isOpen = expandedGymDate === f;
+                  const isOpen = Boolean(expandedGymDates[f]);
+                  const filteredEjercicios = Array.isArray(gs?.ejercicios)
+                    ? gs.ejercicios.filter((ex: any) => gymFilterMode === "all" || typeof ex === "string" || !ex?.bloque || String(ex.bloque).toUpperCase() === "PP")
+                    : [];
                   return (
                     <td key={f} style={{ padding: "3px 4px", fontSize: "10px", textAlign: "center", borderRight: "1px solid #e2e8f0", verticalAlign: "top" }}>
                       {gs ? (
                         <div>
                           <button
                             type="button"
-                            onClick={() => setExpandedGymDate(isOpen ? null : f)}
+                            onClick={() => setExpandedGymDates((prev) => ({ ...prev, [f]: !prev[f] }))}
                             style={{ padding: "2px 6px", borderRadius: "4px", border: "1px solid #86efac", background: "#f0fdf4", color: "#166534", fontSize: "9.5px", fontWeight: 700, cursor: "pointer" }}
                           >
                             {gs.titulo || gs.nombre || "Gym"} {isOpen ? "▲" : "▼"}
                           </button>
                           {isOpen && (
                             <div style={{ marginTop: "4px", textAlign: "left", fontSize: "9px", lineHeight: "1.3", color: "#334155", background: "#f8fafc", padding: "5px", borderRadius: "4px", whiteSpace: "normal", wordBreak: "break-word", border: "1px solid #e2e8f0" }}>
-                              {Array.isArray(gs.ejercicios) && gs.ejercicios.length > 0
-                                ? gs.ejercicios.map((ex: any, i: number) => (
-                                    <div key={i} style={{ marginBottom: "2px" }}>
-                                      • <strong>{typeof ex === "string" ? ex : (ex.nombre || ex.ejercicio || ex.titulo || "Ejercicio")}</strong>
-                                      {ex?.series || ex?.reps ? ` (${ex.series || "-"}x${ex.reps || "-"})` : ""}
-                                    </div>
-                                  ))
-                                : gs.descripcion || gs.contenido || "Sin detalle"}
+                              {filteredEjercicios.length > 0
+                                ? filteredEjercicios.map((ex: any, i: number) => {
+                                    const rawReps = ex?.reps != null ? String(ex.reps).trim() : "";
+                                    const hasReps = rawReps !== "" && rawReps !== "-" && rawReps !== "—";
+                                    const repsOrTime = hasReps
+                                      ? rawReps
+                                      : (ex?.tiempo || ex?.variablesPersonalizadas?.Tiempo || ex?.variables?.Tiempo || "");
+                                    return (
+                                      <div key={i} style={{ marginBottom: "2px" }}>
+                                        • <strong>{typeof ex === "string" ? ex : (ex.nombre || ex.ejercicio || ex.titulo || "Ejercicio")}</strong>
+                                        {ex?.series || repsOrTime ? ` (${ex.series || "-"}x${repsOrTime || "-"})` : ""}
+                                      </div>
+                                    );
+                                  })
+                                : (Array.isArray(gs.ejercicios) && gs.ejercicios.length > 0 ? "Sin ejercicios PP" : (gs.descripcion || gs.contenido || "Sin detalle"))}
                             </div>
                           )}
                         </div>
