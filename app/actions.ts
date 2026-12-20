@@ -7533,21 +7533,41 @@ export async function deleteFuerzaSesionFromSupabase(
     if (jugadorId !== 'TEAM') {
       query = query.eq('jugador_id', jugadorId);
     }
-    const { data: rows, error: selectErr } = await query;
+    const { data: fastRows, error: selectErr } = await query;
     if (selectErr) throw selectErr;
 
-    const idsToDelete = (rows || []).filter((r: any) => {
-      let c: any = {};
-      try {
-        if (typeof r.contenido === 'string') c = JSON.parse(r.contenido);
-        else if (r.contenido && typeof r.contenido === 'object') c = r.contenido;
-      } catch (e) {}
+    const filterMatching = (list: any[]) =>
+      (list || []).filter((r: any) => {
+        let c: any = {};
+        try {
+          if (typeof r.contenido === 'string') c = JSON.parse(r.contenido);
+          else if (r.contenido && typeof r.contenido === 'object') c = r.contenido;
+        } catch (e) {}
 
-      const jMatches = jugadorId === 'TEAM' ? (!r.jugador_id || r.jugador_id === 'TEAM') : r.jugador_id === jugadorId;
-      const fMatches = c.fecha === fecha;
-      const nMatches = !nombreSesion || c.nombreSesion === nombreSesion;
-      return jMatches && fMatches && nMatches;
-    }).map((r: any) => r.id);
+        const jMatches = jugadorId === 'TEAM' ? (!r.jugador_id || r.jugador_id === 'TEAM') : r.jugador_id === jugadorId;
+        const fMatches = c.fecha === fecha;
+        const nMatches = !nombreSesion || c.nombreSesion === nombreSesion;
+        return jMatches && fMatches && nMatches;
+      }).map((r: any) => r.id);
+
+    let idsToDelete = filterMatching(fastRows || []);
+
+    // Fallback por si hay filas antiguas con columna fecha o jugador_id a NULL
+    if (idsToDelete.length === 0) {
+      const allRows: any[] = [];
+      let from = 0;
+      while (true) {
+        const { data: chunk, error: chunkErr } = await supabase
+          .from('fuerza_sesiones')
+          .select('id, contenido, jugador_id')
+          .range(from, from + 999);
+        if (chunkErr || !chunk || chunk.length === 0) break;
+        allRows.push(...chunk);
+        if (chunk.length < 1000) break;
+        from += 1000;
+      }
+      idsToDelete = filterMatching(allRows);
+    }
 
     if (idsToDelete.length > 0) {
       const { error: delErr } = await supabase.from('fuerza_sesiones').delete().in('id', idsToDelete);
