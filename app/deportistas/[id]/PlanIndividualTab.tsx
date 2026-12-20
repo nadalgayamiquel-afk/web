@@ -795,7 +795,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
 
       {/* MATRIZ HORIZONTAL ESTILO PLANIFICACIÓN (EJE X = FECHAS, EJE Y = APARTADOS PLEGABLES) */}
       <div style={{ background: "#ffffff", borderRadius: "10px", border: "1px solid #cbd5e1", overflowX: "auto", boxShadow: "0 2px 6px rgba(0,0,0,0.04)" }}>
-        <table style={{ width: "max-content", minWidth: "100%", borderCollapse: "collapse" }}>
+        <table style={{ width: "100%", tableLayout: "fixed", borderCollapse: "collapse" }}>
           <thead>
             <tr style={{ background: "#1e3a8a", color: "#ffffff" }}>
               <th style={{ ...stickyLeftStyle, background: "#0f172a", color: "#ffffff", borderBottom: "2px solid #334155" }}>
@@ -1187,7 +1187,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                             {gs.titulo || gs.nombre || "Gym"} {isOpen ? "▲" : "▼"}
                           </button>
                           {isOpen && (
-                            <div style={{ marginTop: "4px", textAlign: "left", fontSize: "9px", lineHeight: "1.3", color: "#334155", background: "#f8fafc", padding: "5px", borderRadius: "4px", whiteSpace: "normal", wordBreak: "break-word", border: "1px solid #e2e8f0" }}>
+                            <div style={{ marginTop: "4px", textAlign: "left", fontSize: "8px", lineHeight: "1.2", color: "#334155", background: "#f8fafc", padding: "4px", borderRadius: "4px", whiteSpace: "normal", wordBreak: "break-word", overflowWrap: "anywhere", border: "1px solid #e2e8f0" }}>
                               {filteredEjercicios.length > 0
                                 ? filteredEjercicios.map((ex: any, i: number) => {
                                     const rawReps = ex?.reps != null ? String(ex.reps).trim() : "";
