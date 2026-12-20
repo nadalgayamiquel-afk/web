@@ -7196,12 +7196,18 @@ export async function saveFuerzaSesionesBatch(rows: Array<Omit<FuerzaBBDDRow, 'i
       }));
 
       const existingRows: any[] = [];
-      if (fechas.length > 0) {
-        const { data: chunk } = await supabase
-          .from('fuerza_sesiones')
-          .select('id, jugador_id, contenido')
-          .in('fecha', fechas);
-        if (chunk) existingRows.push(...chunk);
+      const jIds = [...new Set(payload.map(p => p.jugador_id).filter(Boolean))] as string[];
+      let from = 0;
+      while (true) {
+        let q = supabase.from('fuerza_sesiones').select('id, jugador_id, contenido').range(from, from + 999);
+        if (jIds.length > 0 && jIds.length <= 50) {
+          q = q.in('jugador_id', jIds);
+        }
+        const { data: chunk } = await q;
+        if (!chunk || chunk.length === 0) break;
+        existingRows.push(...chunk);
+        if (chunk.length < 1000) break;
+        from += 1000;
       }
       const idsToDelete = (existingRows || []).filter(r => {
         let c: any = {};
@@ -7529,13 +7535,6 @@ export async function deleteFuerzaSesionFromSupabase(
 ): Promise<{ success: boolean; count?: number; error?: string }> {
   const supabase = getServerSupabase();
   try {
-    let query = supabase.from('fuerza_sesiones').select('id, contenido, jugador_id').eq('fecha', fecha);
-    if (jugadorId !== 'TEAM') {
-      query = query.eq('jugador_id', jugadorId);
-    }
-    const { data: fastRows, error: selectErr } = await query;
-    if (selectErr) throw selectErr;
-
     const filterMatching = (list: any[]) =>
       (list || []).filter((r: any) => {
         let c: any = {};
@@ -7550,24 +7549,21 @@ export async function deleteFuerzaSesionFromSupabase(
         return jMatches && fMatches && nMatches;
       }).map((r: any) => r.id);
 
-    let idsToDelete = filterMatching(fastRows || []);
-
-    // Fallback por si hay filas antiguas con columna fecha o jugador_id a NULL
-    if (idsToDelete.length === 0) {
-      const allRows: any[] = [];
-      let from = 0;
-      while (true) {
-        const { data: chunk, error: chunkErr } = await supabase
-          .from('fuerza_sesiones')
-          .select('id, contenido, jugador_id')
-          .range(from, from + 999);
-        if (chunkErr || !chunk || chunk.length === 0) break;
-        allRows.push(...chunk);
-        if (chunk.length < 1000) break;
-        from += 1000;
+    const allRows: any[] = [];
+    let from = 0;
+    while (true) {
+      let query = supabase.from('fuerza_sesiones').select('id, contenido, jugador_id').range(from, from + 999);
+      if (jugadorId !== 'TEAM') {
+        query = query.eq('jugador_id', jugadorId);
       }
-      idsToDelete = filterMatching(allRows);
+      const { data: chunk, error: selectErr } = await query;
+      if (selectErr) throw selectErr;
+      if (!chunk || chunk.length === 0) break;
+      allRows.push(...chunk);
+      if (chunk.length < 1000) break;
+      from += 1000;
     }
+    const idsToDelete = filterMatching(allRows);
 
     if (idsToDelete.length > 0) {
       const { error: delErr } = await supabase.from('fuerza_sesiones').delete().in('id', idsToDelete);
