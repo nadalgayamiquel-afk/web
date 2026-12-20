@@ -836,7 +836,7 @@ export default function GimnasioMatrixClient({
     setModalSesion(null);
   };
 
-  const handleDeleteSesion = (jugadorId: string, fecha: string, sesionId?: string) => {
+  const handleDeleteSesion = async (jugadorId: string, fecha: string, sesionId?: string) => {
     const key = getCellKey(jugadorId, fecha);
     const newMap = { ...sesionesMap };
     const currentList = getSesionesList(key);
@@ -854,9 +854,17 @@ export default function GimnasioMatrixClient({
     } catch (e) { }
 
     // Sincronizar borrado con Supabase y actualizar backup en disco
-    deleteFuerzaSesionFromSupabase(jugadorId, fecha, toDelete?.nombreSesion).catch(console.warn);
-
-    showToast('🗑️ Sesión eliminada de Supabase y BBDD');
+    try {
+      const res = await deleteFuerzaSesionFromSupabase(jugadorId, fecha, toDelete?.nombreSesion);
+      if (res && res.success === false) {
+        showToast('⚠️ Error al eliminar en Supabase: ' + (res.error || 'Error desconocido'));
+      } else {
+        showToast('🗑️ Sesión eliminada de Supabase y BBDD');
+      }
+    } catch (err) {
+      console.warn(err);
+      showToast('⚠️ Error de conexión al eliminar en Supabase');
+    }
     if (modalSesion && (!sesionId || modalSesion.id === sesionId)) setModalSesion(null);
   };
 
