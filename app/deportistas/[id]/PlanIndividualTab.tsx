@@ -170,6 +170,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
   const [showTotalCol, setShowTotalCol] = useState<boolean>(true);
   const [expandedGymDates, setExpandedGymDates] = useState<Record<string, boolean>>({});
   const [gymFilterMode, setGymFilterMode] = useState<"all" | "pp">("all");
+  const [collapsedContenidos, setCollapsedContenidos] = useState<Record<string, boolean>>({});
 
   // Secciones plegables (eje Y)
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
@@ -1181,6 +1182,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                         <div>
                           <button
                             type="button"
+                            className="no-print-plan"
                             onClick={() => setExpandedGymDates((prev) => ({ ...prev, [f]: !prev[f] }))}
                             style={{ padding: "2px 6px", borderRadius: "4px", border: "1px solid #86efac", background: "#f0fdf4", color: "#166534", fontSize: "9.5px", fontWeight: 700, cursor: "pointer" }}
                           >
@@ -1358,12 +1360,23 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                       </tr>
 
                       {/* CONTENIDOS DEL PLAN */}
-                      {pl.contenidos.map((ct) => (
+                      {pl.contenidos.map((ct) => {
+                        const isCtCollapsed = Boolean(collapsedContenidos[ct.id]);
+                        return (
                         <React.Fragment key={ct.id}>
-                          <tr style={{ background: "#f8fafc", borderBottom: "1px solid #cbd5e1" }}>
+                          <tr className={isCtCollapsed ? "no-print-plan" : ""} style={{ background: "#f8fafc", borderBottom: "1px solid #cbd5e1" }}>
                             <td colSpan={visibleDates.length + 1 + (showTotalCol ? 1 : 0)} style={{ padding: "3px 8px 3px 16px" }}>
                               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px" }}>
                                 <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                                  <button
+                                    type="button"
+                                    className="no-print-plan"
+                                    onClick={() => setCollapsedContenidos((prev) => ({ ...prev, [ct.id]: !prev[ct.id] }))}
+                                    title={isCtCollapsed ? "Desplegar contenido" : "Plegar contenido"}
+                                    style={{ border: "none", background: "transparent", color: "#1e3a8a", fontSize: "10px", fontWeight: 800, cursor: "pointer", padding: "0 2px" }}
+                                  >
+                                    {isCtCollapsed ? "▶" : "▼"}
+                                  </button>
                                   <span style={{ fontSize: "9.5px", fontWeight: 800, color: "#1e3a8a" }}>CONTENIDO:</span>
                                   <input
                                     type="text"
@@ -1386,7 +1399,7 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                           </tr>
 
                           {/* ACCIONES DEL CONTENIDO (UNA FILA POR ACCIÓN) */}
-                          {ct.acciones.map((ac) => {
+                          {!isCtCollapsed && ct.acciones.map((ac) => {
                             const totalHecho = visibleDates.reduce((acc, f) => acc + (ac.hechoPorDia[f] ? 1 : 0), 0);
                             return (
                               <tr key={ac.id} style={{ borderBottom: "1px solid #e2e8f0" }}>
@@ -1460,7 +1473,8 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                             );
                           })}
                         </React.Fragment>
-                      ))}
+                        );
+                      })}
                     </React.Fragment>
                   ));
                 })()}
