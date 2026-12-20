@@ -7529,7 +7529,11 @@ export async function deleteFuerzaSesionFromSupabase(
 ): Promise<{ success: boolean; count?: number; error?: string }> {
   const supabase = getServerSupabase();
   try {
-    const { data: rows, error: selectErr } = await supabase.from('fuerza_sesiones').select('id, contenido, jugador_id');
+    let query = supabase.from('fuerza_sesiones').select('id, contenido, jugador_id').eq('fecha', fecha);
+    if (jugadorId !== 'TEAM') {
+      query = query.eq('jugador_id', jugadorId);
+    }
+    const { data: rows, error: selectErr } = await query;
     if (selectErr) throw selectErr;
 
     const idsToDelete = (rows || []).filter((r: any) => {
