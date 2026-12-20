@@ -822,8 +822,17 @@ export default function GimnasioMatrixClient({
       });
     });
 
-    saveFuerzaSesionesBatch(rowsToSave).catch(console.warn);
-    showToast('✓ Sesión guardada en Supabase y BBDD FUERZA');
+    try {
+      const res = await saveFuerzaSesionesBatch(rowsToSave);
+      if (res && res.success === false) {
+        showToast('⚠️ Error al guardar en Supabase: ' + (res.error || 'Error desconocido'));
+      } else {
+        showToast('✓ Sesión guardada en Supabase y BBDD FUERZA');
+      }
+    } catch (err) {
+      console.warn(err);
+      showToast('⚠️ Error de conexión al guardar en Supabase');
+    }
     setModalSesion(null);
   };
 
@@ -900,7 +909,16 @@ export default function GimnasioMatrixClient({
       });
     });
 
-    saveFuerzaSesionesBatch(rowsToSave).catch(console.warn);
+    saveFuerzaSesionesBatch(rowsToSave)
+      .then((res) => {
+        if (res && res.success === false) {
+          showToast('⚠️ Error al guardar en Supabase: ' + (res.error || 'Error desconocido'));
+        }
+      })
+      .catch((err) => {
+        console.warn(err);
+        showToast('⚠️ Error de conexión al guardar en Supabase');
+      });
     showToast('✓ Aplicada a todo el equipo y guardada en Supabase');
     setModalSesion(null);
   };
@@ -990,7 +1008,16 @@ export default function GimnasioMatrixClient({
       variables: { ...(ej.variablesPersonalizadas || {}), ...(ej.videoUrl ? { videoUrl: ej.videoUrl } : {}) },
       estado: pasted.estado || 'completado',
     }));
-    saveFuerzaSesionesBatch(rowsToSave).catch(console.warn);
+    saveFuerzaSesionesBatch(rowsToSave)
+      .then((res) => {
+        if (res && res.success === false) {
+          showToast('⚠️ Error al guardar en Supabase: ' + (res.error || 'Error desconocido'));
+        }
+      })
+      .catch((err) => {
+        console.warn(err);
+        showToast('⚠️ Error de conexión al guardar en Supabase');
+      });
 
     showToast(mode === 'add' && currentList.length > 0 ? '✓ 2ª Sesión añadida con éxito' : '📥 Sesión pegada exitosamente');
   };
@@ -1055,7 +1082,16 @@ export default function GimnasioMatrixClient({
       variables: { ...(ej.variablesPersonalizadas || {}), ...(ej.videoUrl ? { videoUrl: ej.videoUrl } : {}) },
       estado: movedSesion.estado || 'completado',
     }));
-    saveFuerzaSesionesBatch(rowsToSave).catch(console.warn);
+    saveFuerzaSesionesBatch(rowsToSave)
+      .then((res) => {
+        if (res && res.success === false) {
+          showToast('⚠️ Error al guardar en Supabase: ' + (res.error || 'Error desconocido'));
+        }
+      })
+      .catch((err) => {
+        console.warn(err);
+        showToast('⚠️ Error de conexión al guardar en Supabase');
+      });
 
     // Si no es duplicar con Alt, eliminar de origen en Supabase
     if (!e.altKey && draggedSesion.fromKey !== targetKey) {
