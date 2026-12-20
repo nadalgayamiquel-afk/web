@@ -7564,9 +7564,20 @@ export async function getFuerzaSesionesForMatrix(): Promise<Record<string, any[]
   let data: any[] | null = null;
   try {
     const supabase = getServerSupabase();
-    const res = await supabase.from('fuerza_sesiones').select('*');
-    if (!res.error && res.data && res.data.length > 0) {
-      data = res.data;
+    const allData: any[] = [];
+    let from = 0;
+    while (true) {
+      const res = await supabase
+        .from('fuerza_sesiones')
+        .select('*')
+        .range(from, from + 999);
+      if (res.error || !res.data || res.data.length === 0) break;
+      allData.push(...res.data);
+      if (res.data.length < 1000) break;
+      from += 1000;
+    }
+    if (allData.length > 0) {
+      data = allData;
     }
   } catch (e) {
     console.warn('[getFuerzaSesionesForMatrix] Exception, usando backup maestro:', e);
