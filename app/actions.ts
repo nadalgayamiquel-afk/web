@@ -7196,16 +7196,12 @@ export async function saveFuerzaSesionesBatch(rows: Array<Omit<FuerzaBBDDRow, 'i
       }));
 
       const existingRows: any[] = [];
-      let from = 0;
-      while (true) {
+      if (fechas.length > 0) {
         const { data: chunk } = await supabase
           .from('fuerza_sesiones')
           .select('id, jugador_id, contenido')
-          .range(from, from + 999);
-        if (!chunk || chunk.length === 0) break;
-        existingRows.push(...chunk);
-        if (chunk.length < 1000) break;
-        from += 1000;
+          .in('fecha', fechas);
+        if (chunk) existingRows.push(...chunk);
       }
       const idsToDelete = (existingRows || []).filter(r => {
         let c: any = {};
