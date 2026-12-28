@@ -1,6 +1,6 @@
 import { getMasterBackupTable } from "@/app/lib/masterBackup";
 import Link from "next/link";
-import { createClient } from "@supabase/supabase-js";
+import { getAllJugadoresForDeportistas } from "../actions";
 import DeportistasGrid from "./deportistas-grid";
 
 export const dynamic = "force-dynamic";
@@ -21,47 +21,17 @@ type Jugador = {
 
 async function getJugadores() {
   let finalJugadores: any[] = [];
-  const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "https://noumrtldxzmtqrfmydwz.supabase.co";
-  const supabaseKey =
-    process.env.SUPABASE_SECRET_KEY ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    "sb_publishable_H3rT__cBnF3fk5QAHUFjVg_Tf1vI9Cs";
-
-  let club = "";
   try {
-    const fs = require("fs");
-    const path = require("path");
-    const confPath = path.join(process.cwd(), "public", "club_config.json");
-    if (fs.existsSync(confPath)) {
-      const localConf = JSON.parse(fs.readFileSync(confPath, "utf8"));
-      if (localConf?.nombreClub) {
-        club = localConf.nombreClub.replace(/^(CE|CF|FC|UE|CD|AE|SD|UD|CP)\s+/i, "").trim();
-      }
+    const data = await getAllJugadoresForDeportistas();
+    if (data && data.length > 0) {
+      finalJugadores = data;
     }
-  } catch {}
+  } catch (e) {}
 
-  if (supabaseUrl && supabaseKey) {
-    try {
-      const supabase = createClient(supabaseUrl, supabaseKey);
-      const { data, error } = await supabase.from("jugadores").select("*").order("nombre");
-      if (!error && data && data.length > 0) {
-        finalJugadores = data;
-      }
-    } catch (e) {}
-  }
-
-  // Si Supabase no devolvió datos o las claves no están registradas en Vercel, cargar del backup maestro empaquetado
+  // Si Supabase no devolvió datos, cargar del backup maestro empaquetado
   if (finalJugadores.length === 0) {
     try {
-      let rows = getMasterBackupTable("jugadores");
-      if (club) {
-        const clubNorm = club.toLowerCase();
-        const matches = rows.filter((j: any) => (j.equipo || "").toLowerCase().includes(clubNorm));
-        if (matches.length > 0) rows = matches;
-      }
-      finalJugadores = rows;
+      finalJugadores = getMasterBackupTable("jugadores");
     } catch (e) {}
   }
 

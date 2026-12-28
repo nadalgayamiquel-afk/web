@@ -7838,3 +7838,13 @@ export async function deleteSensorCapture(captureId: string): Promise<{ success:
     return { success: false, error: e?.message };
   }
 }
+
+export async function getAllJugadoresForDeportistas() {
+  const supabase = getServerSupabase();
+  const { data, error } = await supabase.from('jugadores').select('*').order('nombre');
+  if (error) {
+    console.error('[getAllJugadoresForDeportistas] Supabase error:', error.message);
+    return [];
+  }
+  return data || [];
+}
