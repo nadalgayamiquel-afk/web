@@ -60,6 +60,11 @@ export default function DeportistasGrid({ jugadores }: { jugadores: Jugador[] })
     } catch {}
   }, []);
 
+  const [jugadoresState, setJugadoresState] = useState<Jugador[]>(jugadores);
+  useEffect(() => {
+    setJugadoresState(jugadores);
+  }, [jugadores]);
+
   // Control del menú desplegable de 3 puntitos por jugador
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
 
@@ -119,8 +124,8 @@ export default function DeportistasGrid({ jugadores }: { jugadores: Jugador[] })
     return eq.includes(teamKey.toLowerCase());
   };
 
-  const activos = jugadores.filter((j) => j.activo !== false && isPlayerOfTeam(j, equipoFiltro));
-  const archivados = jugadores.filter((j) => j.activo === false && isPlayerOfTeam(j, equipoFiltro));
+  const activos = jugadoresState.filter((j) => j.activo !== false && isPlayerOfTeam(j, equipoFiltro));
+  const archivados = jugadoresState.filter((j) => j.activo === false && isPlayerOfTeam(j, equipoFiltro));
 
   const posiciones = Array.from(new Set(activos.map((j) => j.posicion).filter((p): p is string => Boolean(p)))).sort();
 
@@ -197,27 +202,25 @@ export default function DeportistasGrid({ jugadores }: { jugadores: Jugador[] })
 
   const handleArchiveJugador = async (id: string, nombre: string) => {
     if (!window.confirm(`¿Estás seguro de archivar a ${nombre}? Pasará a la lista de archivados.`)) return;
-    setLoadingId(id);
+    setJugadoresState((prev) => prev.map((j) => (j.id === id ? { ...j, activo: false } : j)));
+    setMenuOpenId(null);
     try {
       await archiveJugador(id);
-      window.location.reload();
     } catch (e: any) {
+      setJugadoresState((prev) => prev.map((j) => (j.id === id ? { ...j, activo: true } : j)));
       alert("Error al archivar: " + e.message);
-    } finally {
-      setLoadingId(null);
     }
   };
 
   const handleUnarchiveJugador = async (id: string, nombre: string) => {
     if (!window.confirm(`¿Quieres restaurar a ${nombre} en la plantilla activa?`)) return;
-    setLoadingId(id);
+    setJugadoresState((prev) => prev.map((j) => (j.id === id ? { ...j, activo: true } : j)));
+    setMenuOpenId(null);
     try {
       await unarchiveJugador(id);
-      window.location.reload();
     } catch (e: any) {
+      setJugadoresState((prev) => prev.map((j) => (j.id === id ? { ...j, activo: false } : j)));
       alert("Error al restaurar: " + e.message);
-    } finally {
-      setLoadingId(null);
     }
   };
 
