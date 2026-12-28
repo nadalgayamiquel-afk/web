@@ -203,7 +203,6 @@ export default function DeportistasGrid({ jugadores }: { jugadores: Jugador[] })
   };
 
   const handleArchiveJugador = async (id: string, nombre: string) => {
-    if (!window.confirm(`¿Estás seguro de archivar a ${nombre}? Pasará a la lista de archivados.`)) return;
     setJugadoresState((prev) => prev.map((j) => (j.id === id ? { ...j, activo: false } : j)));
     setMenuOpenId(null);
     try {
@@ -215,7 +214,6 @@ export default function DeportistasGrid({ jugadores }: { jugadores: Jugador[] })
   };
 
   const handleUnarchiveJugador = async (id: string, nombre: string) => {
-    if (!window.confirm(`¿Quieres restaurar a ${nombre} en la plantilla activa?`)) return;
     setJugadoresState((prev) => prev.map((j) => (j.id === id ? { ...j, activo: true } : j)));
     setMenuOpenId(null);
     try {
