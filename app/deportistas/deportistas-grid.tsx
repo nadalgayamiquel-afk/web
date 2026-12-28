@@ -113,8 +113,9 @@ export default function DeportistasGrid({ jugadores }: { jugadores: Jugador[] })
       return eq.includes("prat") || temp.includes("25") || temp.includes("2025");
     }
     if (teamKey === "CE Europa" || teamKey.toLowerCase().includes("europa")) {
-      if (!eq && !temp.includes("25") && !temp.includes("2025")) return true;
-      return eq.includes("europa");
+      if (eq.includes("europa")) return true;
+      if (eq.includes("prat") || eq.includes("manresa") || temp.includes("25") || temp.includes("2025")) return false;
+      return true;
     }
     if (teamKey === "CE Manresa") {
       return eq.includes("manresa");
