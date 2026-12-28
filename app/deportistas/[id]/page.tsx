@@ -53,41 +53,27 @@ export default async function JugadorPage({ params }: PageProps) {
   const jugador = await getJugador(id);
   if (!jugador) notFound();
 
-  let initialBBDDRows: any[] = [];
-  try {
-    const bbddRes = await getFullExcelBBDDRows(jugador.equipo || "CE Europa");
-    if (bbddRes && Array.isArray(bbddRes.rows)) {
-      initialBBDDRows = bbddRes.rows;
-    }
-  } catch (e) {
-    console.error("Error fetching BBDD rows for player report:", e);
-  }
+  const [bbddRes, initialTestingData, allGpsRecords, allJugadores, playerProfileConfig] = await Promise.all([
+    getFullExcelBBDDRows(jugador.equipo || "CE Europa").catch((e) => {
+      console.error("Error fetching BBDD rows for player report:", e);
+      return null;
+    }),
+    getTestingDatasets().catch((e) => {
+      console.error("Error fetching testing data:", e);
+      return [] as any[];
+    }),
+    getAllGpsDatos().catch((e) => {
+      console.error("Error fetching gps_datos for player report:", e);
+      return [] as any[];
+    }),
+    getActiveJugadores().catch((e) => {
+      console.error("Error fetching all jugadores for player report:", e);
+      return [] as any[];
+    }),
+    getPlayerProfileConfigServer(jugador.id).catch(() => null),
+  ]);
 
-  let initialTestingData: any[] = [];
-  try {
-    initialTestingData = await getTestingDatasets();
-  } catch (e) {
-    console.error("Error fetching testing data:", e);
-  }
-
-  let allGpsRecords: any[] = [];
-  try {
-    allGpsRecords = await getAllGpsDatos();
-  } catch (e) {
-    console.error("Error fetching gps_datos for player report:", e);
-  }
-
-  let allJugadores: any[] = [];
-  try {
-    allJugadores = await getActiveJugadores();
-  } catch (e) {
-    console.error("Error fetching all jugadores for player report:", e);
-  }
-
-  let playerProfileConfig = null;
-  try {
-    playerProfileConfig = await getPlayerProfileConfigServer(jugador.id);
-  } catch (e) {
+  const initialBBDDRows: any[] = bbddRes && Array.isArray(bbddRes.rows) ? bbddRes.rows : [];
     console.error("Error fetching player profile config:", e);
   }
 
