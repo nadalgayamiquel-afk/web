@@ -701,9 +701,13 @@ export default function DeportistasGrid({ jugadores }: { jugadores: Jugador[] })
           {filtradas.map((jugador) => (
             <div key={jugador.id} style={{ position: "relative" }}>
               {/* BOTÓN DE 3 PUNTITOS MUY PEQUEÑOS EN ARRIBA A LA DERECHA */}
-              <div style={{ position: "absolute", top: "10px", right: "10px", zIndex: 30 }}>
+              <div style={{ position: "absolute", top: "10px", right: "10px", zIndex: 50 }}>
                 <button
                   type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();

@@ -89,7 +89,7 @@ export default async function DeportistasPage() {
         </div>
 
         <div style={{ fontSize: "11px", fontWeight: 800, color: "#64748b" }}>
-          Plantilla ({jugadores.length} miembros)
+          Plantilla ({jugadores.filter((j) => j.activo !== false && !/prat|manresa/i.test(j.equipo || "") && !/25|2025/.test(j.temporada || "")).length} miembros)
         </div>
       </header>
 
