@@ -3,6 +3,9 @@ import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import DeportistasGrid from "./deportistas-grid";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 type Jugador = {
   id: string;
   nombre: string;
