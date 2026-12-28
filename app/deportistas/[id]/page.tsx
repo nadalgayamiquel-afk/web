@@ -74,8 +74,6 @@ export default async function JugadorPage({ params }: PageProps) {
   ]);
 
   const initialBBDDRows: any[] = bbddRes && Array.isArray(bbddRes.rows) ? bbddRes.rows : [];
-    console.error("Error fetching player profile config:", e);
-  }
 
   return (
     <main className="athlete-detail-page">
