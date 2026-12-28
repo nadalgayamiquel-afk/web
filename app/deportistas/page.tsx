@@ -37,9 +37,7 @@ async function getJugadores() {
   if (supabaseUrl && supabaseKey) {
     try {
       const supabase = createClient(supabaseUrl, supabaseKey);
-      let query = supabase.from("jugadores").select("*").order("nombre");
-      if (club) query = query.ilike("equipo", `%${club}%`);
-      const { data, error } = await query;
+      const { data, error } = await supabase.from("jugadores").select("*").order("nombre");
       if (!error && data && data.length > 0) {
         finalJugadores = data;
       }
