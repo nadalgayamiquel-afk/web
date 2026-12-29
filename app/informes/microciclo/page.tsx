@@ -3939,13 +3939,6 @@ function InformeGpsDiarioContent() {
           }
           .gps-chart-card .recharts-responsive-container {
             height: 155px !important;
-            width: 100% !important;
-            max-width: 100% !important;
-          }
-          .gps-chart-card .recharts-wrapper,
-          .gps-chart-card svg.recharts-surface {
-            width: 100% !important;
-            max-width: 100% !important;
           }
           .general-report-card.has-following-report {
             page-break-after: always !important;
