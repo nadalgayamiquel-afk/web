@@ -3897,9 +3897,23 @@ function InformeGpsDiarioContent() {
             box-sizing: border-box !important;
             padding: 4px 8px !important;
             margin: 0 !important;
-            zoom: 0.82;
+            zoom: 0.78;
             overflow: hidden !important;
             page-break-inside: avoid !important;
+          }
+          .microciclo-player-charts-row {
+            gap: 8px !important;
+            margin-bottom: 8px !important;
+          }
+          .gps-chart-card {
+            padding: 8px 10px !important;
+          }
+          .gps-chart-card h3 {
+            margin-bottom: 4px !important;
+            font-size: 11px !important;
+          }
+          .gps-chart-card .recharts-responsive-container {
+            height: 155px !important;
           }
           .general-report-card.has-following-report {
             page-break-after: always !important;
@@ -3939,8 +3953,9 @@ function InformeGpsDiarioContent() {
             display: flex !important;
             visibility: visible !important;
             opacity: 1 !important;
-            margin-top: 14px !important;
-            padding-bottom: 2px !important;
+            margin-top: 2px !important;
+            padding-bottom: 0 !important;
+            font-size: 9.5px !important;
           }
           .gps-chart-legend span {
             -webkit-print-color-adjust: exact !important;
