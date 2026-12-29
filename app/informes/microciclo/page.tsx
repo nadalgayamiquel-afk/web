@@ -3873,10 +3873,11 @@ function InformeGpsDiarioContent() {
             width: 100% !important;
             max-width: 100% !important;
             box-sizing: border-box !important;
-            padding-left: 8px !important;
-            padding-right: 8px !important;
-            margin-left: 0 !important;
-            margin-right: 0 !important;
+            padding: 4px 8px !important;
+            margin: 0 !important;
+            zoom: 0.82;
+            overflow: hidden !important;
+            page-break-inside: avoid !important;
           }
           .general-report-card.has-following-report {
             page-break-after: always !important;
