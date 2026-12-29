@@ -3917,7 +3917,7 @@ function InformeGpsDiarioContent() {
             width: 100% !important;
             max-width: 100% !important;
             box-sizing: border-box !important;
-            padding: 4px 16px !important;
+            padding: 4px 20px !important;
             margin: 0 !important;
             zoom: 0.75;
             overflow: hidden !important;
@@ -3939,6 +3939,9 @@ function InformeGpsDiarioContent() {
           }
           .gps-chart-card .recharts-responsive-container {
             height: 155px !important;
+          }
+          .gps-chart-card .recharts-wrapper {
+            zoom: 0.72;
           }
           .general-report-card.has-following-report {
             page-break-after: always !important;
