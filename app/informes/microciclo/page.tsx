@@ -6,7 +6,7 @@ import { comparePlayersByTacticalPosition } from "@/app/lib/posiciones";
 import React, { useEffect, useState, useRef, useMemo, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { getActiveJugadores, getGpsDatosReport, getOptimizadorSessionNumber, getRivalesBBDD, getReportePartidosData } from "@/app/actions";
+import { getActiveJugadores, getGpsDatosReport, getOptimizadorSessionNumber, getRivalesBBDD, getReportePartidosData, getSesionesDiaRange } from "@/app/actions";
 import { resolvePlanificacionMD } from "@/app/lib/planificacionMd";
 import { DISPONIBILIDADES, DisponibilidadCodigo, getSemaforoEstilos } from "@/app/lib/disponibilidad";
 import { getLiveClientSessionNumber } from "@/app/lib/sessionCounter";
@@ -928,7 +928,8 @@ function InformeGpsDiarioContent() {
     Promise.all([
       getRivalesBBDD().catch(() => []),
       getReportePartidosData().catch(() => null),
-    ]).then(([rivalesList, partidosRes]: [any[], any]) => {
+      getSesionesDiaRange().catch(() => []),
+    ]).then(([rivalesList, partidosRes, sesionesList]: [any[], any, any[]]) => {
       const escudoByName: Record<string, string> = {};
       (rivalesList || []).forEach((r: any) => {
         const n = String(r.nombre || r.rival || "").trim().toLowerCase();
@@ -937,6 +938,16 @@ function InformeGpsDiarioContent() {
       });
       setEscudosCatalog(escudoByName);
       const m: Record<string, { nombre: string; escudo?: string }> = {};
+      (sesionesList || []).forEach((s: any) => {
+        const f = String(s.fecha || "").slice(0, 10);
+        const nom = String(s.rival || "").trim();
+        if (f && nom) {
+          m[f] = {
+            nombre: nom,
+            escudo: s.escudo_url || s.escudo || escudoByName[nom.toLowerCase()] || "",
+          };
+        }
+      });
       const partidos = partidosRes?.partidos || [];
       partidos.forEach((p: any) => {
         const f = String(p.fecha || "").slice(0, 10);
