@@ -6,7 +6,7 @@ import { comparePlayersByTacticalPosition } from "@/app/lib/posiciones";
 import React, { useEffect, useState, useRef, useMemo, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { getActiveJugadores, getGpsDatosReport, getOptimizadorSessionNumber } from "@/app/actions";
+import { getActiveJugadores, getGpsDatosReport, getOptimizadorSessionNumber, getRivalesBBDD } from "@/app/actions";
 import { resolvePlanificacionMD } from "@/app/lib/planificacionMd";
 import { DISPONIBILIDADES, DisponibilidadCodigo, getSemaforoEstilos } from "@/app/lib/disponibilidad";
 import { getLiveClientSessionNumber } from "@/app/lib/sessionCounter";
@@ -921,6 +921,20 @@ function InformeGpsDiarioContent() {
       label
     };
   }
+
+  const [rivalesMap, setRivalesMap] = useState<Record<string, { nombre: string; escudo?: string }>>({});
+  useEffect(() => {
+    getRivalesBBDD()
+      .then((list: any[]) => {
+        const m: Record<string, { nombre: string; escudo?: string }> = {};
+        (list || []).forEach((r: any) => {
+          const f = String(r.fecha || "").slice(0, 10);
+          if (f) m[f] = { nombre: r.rival || r.nombre || "", escudo: r.escudo || r.escudo_url || "" };
+        });
+        setRivalesMap(m);
+      })
+      .catch(() => {});
+  }, []);
 
   const currentWeekInfo = getWeekRange(selectedDate, weekMode);
 
@@ -2453,36 +2467,36 @@ function InformeGpsDiarioContent() {
                           <div style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}>
                             <span style={{ fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", letterSpacing: "0.2px" }}>Microciclo:</span>
                             <span className="print-only" style={{ fontSize: "11px", fontWeight: 800, color: "#0f172a" }}>
-                              {currentWeekInfo.label}
+                              {`${currentWeekInfo.start.slice(8, 10)}/${currentWeekInfo.start.slice(5, 7)} - ${currentWeekInfo.end.slice(8, 10)}/${currentWeekInfo.end.slice(5, 7)}`}
                             </span>
                             <input
                               type="text"
-                              value={currentWeekInfo.label}
+                              value={`${currentWeekInfo.start.slice(8, 10)}/${currentWeekInfo.start.slice(5, 7)} - ${currentWeekInfo.end.slice(8, 10)}/${currentWeekInfo.end.slice(5, 7)}`}
                               readOnly
                               key={selectedDate}
                               className="clean-header-input no-print"
-                              style={{ fontSize: "11.5px", fontWeight: 800, padding: "2px 4px", borderRadius: "4px", border: "1px solid #cbd5e1", background: "#f8fafc", color: "#0f172a", outline: "none", width: "135px", textAlign: "center" }}
+                              style={{ fontSize: "11.5px", fontWeight: 800, padding: "2px 4px", borderRadius: "4px", border: "1px solid #cbd5e1", background: "#f8fafc", color: "#0f172a", outline: "none", width: "115px", textAlign: "center" }}
                             />
                           </div>
-                          <div style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}>
-                            <span style={{ fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", letterSpacing: "0.2px" }}>Semana:</span>
-                            <span className="print-only" style={{ fontSize: "11px", fontWeight: 800, color: "#1e3a8a" }}>
-                              {(() => {
-                                const uniqueWeeks = Array.from(new Set(availableDates.map(d => getWeekRange(d, weekMode).start))).sort();
-
-                                return `S${getSeasonWeek(currentWeekInfo.start)}`;
-                              })()}
-                            </span>
-                            <input
-                              type="text"
-                              value={(() => {
-                              return `S${getSeasonWeek(currentWeekInfo.start)}`;
-                              })()}
-                              readOnly
-                              className="clean-header-input no-print"
-                              style={{ fontSize: "11.5px", fontWeight: 800, padding: "2px 4px", borderRadius: "4px", border: "1px solid #cbd5e1", background: "#f8fafc", color: matchDay === "MD" ? "#dc2626" : "#0f172a", outline: "none", width: "52px", textAlign: "center" }}
-                            />
-                          </div>
+                          {(() => {
+                            const rivalFecha = currentWeekInfo.dates.find((d) => rivalesMap[d]?.nombre);
+                            const rivalInfo = rivalFecha ? rivalesMap[rivalFecha] : null;
+                            return (
+                              <div style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                                <span style={{ fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", letterSpacing: "0.2px" }}>Rival:</span>
+                                {rivalInfo?.escudo && (
+                                  <img
+                                    src={rivalInfo.escudo}
+                                    alt={rivalInfo.nombre}
+                                    style={{ width: "18px", height: "18px", objectFit: "contain" }}
+                                  />
+                                )}
+                                <span style={{ fontSize: "11px", fontWeight: 800, color: "#1e3a8a" }}>
+                                  {rivalInfo?.nombre || "-"}
+                                </span>
+                              </div>
+                            );
+                          })()}
                         </div>
                       </div>
                     </div>
