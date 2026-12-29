@@ -2630,12 +2630,12 @@ function InformeGpsDiarioContent() {
                           </h3>
                           <div style={{ width: "100%", height: 210 }}>
                             <ResponsiveContainer width="100%" height="90%">
-                              <ComposedChart data={weeklyPlayerData} margin={{ top: 22, right: 16, left: -15, bottom: 0 }}>
+                              <ComposedChart data={weeklyPlayerData} barCategoryGap="8%" margin={{ top: 22, right: 16, left: -15, bottom: 0 }}>
                                 <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                                <XAxis dataKey="name" stroke="#000000" tick={{ fontSize: 8.5, fontWeight: 700 }} padding={{ left: 12, right: 12 }} />
+                                <XAxis dataKey="name" stroke="#000000" tick={{ fontSize: 8.5, fontWeight: 700 }} padding={{ left: 6, right: 6 }} />
                                 <YAxis stroke="#000000" tick={{ fontSize: 9, fontWeight: 700, fill: "#000000" }} unit={def.unit ? ` ${def.unit}` : ""} domain={[0, 'auto'] as any} />
                                 <Tooltip contentStyle={{ borderRadius: "8px", fontSize: "11px" }} />
-                                <Bar dataKey={barKey} name="Jugador" fill="#1e3a8a" radius={[4, 4, 0, 0]} barSize={18}>
+                                <Bar dataKey={barKey} name="Jugador" fill="#1e3a8a" radius={[4, 4, 0, 0]} barSize={26}>
                                   <LabelList dataKey={barKey} position="insideBottom" fill="#ffffff" style={{ fontSize: "9px", fontWeight: 800 }} formatter={(val: any) => typeof val === "number" && val > 0 ? (val >= 100 ? Math.round(val).toLocaleString() : val.toLocaleString()) : ""} />
                                 </Bar>
                                 {!showMediaEquipo ? null : (
