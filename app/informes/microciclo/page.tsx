@@ -936,6 +936,7 @@ function InformeGpsDiarioContent() {
       .catch(() => {});
   }, []);
 
+  const [showMediaEquipo, setShowMediaEquipo] = useState<boolean>(true);
   const currentWeekInfo = getWeekRange(selectedDate, weekMode);
 
   // Filtros de ordenación y formato de nombre para el Informe General
@@ -2584,6 +2585,23 @@ function InformeGpsDiarioContent() {
                           {renderGpsMetricOptions(playerChartVars[chartIdx])}
                         </select>
                       ))}
+                      <button
+                        type="button"
+                        className="no-print"
+                        onClick={() => setShowMediaEquipo((v) => !v)}
+                        style={{
+                          padding: "6px 12px",
+                          borderRadius: "8px",
+                          border: showMediaEquipo ? "1px solid #ea580c" : "1px solid #cbd5e1",
+                          background: showMediaEquipo ? "#fff7ed" : "#f1f5f9",
+                          color: showMediaEquipo ? "#c2410c" : "#475569",
+                          fontSize: "11px",
+                          fontWeight: 800,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {showMediaEquipo ? "Ocultar Media Eq." : "Mostrar Media Eq."}
+                      </button>
                     </div>
                     <div className="microciclo-player-charts-row" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px", marginBottom: "16px" }}>
                       {playerChartVars.map((varKey, idx) => {
@@ -2614,9 +2632,11 @@ function InformeGpsDiarioContent() {
                                 <Bar dataKey={barKey} name="Jugador" fill="#1e3a8a" radius={[4, 4, 0, 0]} barSize={32}>
                                   <LabelList dataKey={barKey} position="insideBottom" fill="#ffffff" style={{ fontSize: "9px", fontWeight: 800 }} formatter={(val: any) => typeof val === "number" && val > 0 ? (val >= 100 ? Math.round(val).toLocaleString() : val.toLocaleString()) : ""} />
                                 </Bar>
+                                {!showMediaEquipo ? null : (
                                 <Line type="monotone" dataKey={lineKey} name={lineName} stroke="#ea580c" strokeWidth={2.5} dot={{ r: 3, fill: "#ea580c" }}>
                                   <LabelList dataKey={lineKey} position="top" fill="#ea580c" style={{ fontSize: "9px", fontWeight: 800 }} formatter={(val: any) => typeof val === "number" && val > 0 ? (val >= 100 ? Math.round(val).toLocaleString() : val.toLocaleString()) : ""} />
                                 </Line>
+                                )}
                               </ComposedChart>
                             </ResponsiveContainer>
                           </div>
@@ -2625,10 +2645,12 @@ function InformeGpsDiarioContent() {
                               <span style={{ display: "inline-block", width: "11px", height: "11px", borderRadius: "2px", background: "#1e3a8a", flexShrink: 0 }} />
                               <span style={{ color: "#1e3a8a" }}>{firstName}</span>
                             </div>
-                            <div style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
-                              <span style={{ display: "inline-block", width: "11px", height: "11px", borderRadius: "2px", background: "#ea580c", flexShrink: 0 }} />
-                              <span style={{ color: "#ea580c" }}>{lineName}</span>
-                            </div>
+                            {showMediaEquipo && (
+                              <div style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                                <span style={{ display: "inline-block", width: "11px", height: "11px", borderRadius: "2px", background: "#ea580c", flexShrink: 0 }} />
+                                <span style={{ color: "#ea580c" }}>{lineName}</span>
+                              </div>
+                            )}
                           </div>
                         </div>
                       )})}
