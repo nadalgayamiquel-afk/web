@@ -2464,41 +2464,33 @@ function InformeGpsDiarioContent() {
                         className={mainTab === "completo" ? "completo-player-header-hide" : ""}
                         style={{ justifySelf: "end", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "4px" }}
                       >
-                        <div style={{ display: "flex", gap: "8px", alignItems: "center", justifyContent: "flex-end", whiteSpace: "nowrap" }}>
-                          <div style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}>
-                            <span style={{ fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", letterSpacing: "0.2px" }}>Microciclo:</span>
-                            <span className="print-only" style={{ fontSize: "11px", fontWeight: 800, color: "#0f172a" }}>
-                              {`${currentWeekInfo.start.slice(8, 10)}/${currentWeekInfo.start.slice(5, 7)} - ${currentWeekInfo.end.slice(8, 10)}/${currentWeekInfo.end.slice(5, 7)}`}
-                            </span>
-                            <input
-                              type="text"
-                              value={`${currentWeekInfo.start.slice(8, 10)}/${currentWeekInfo.start.slice(5, 7)} - ${currentWeekInfo.end.slice(8, 10)}/${currentWeekInfo.end.slice(5, 7)}`}
-                              readOnly
-                              key={selectedDate}
-                              className="clean-header-input no-print"
-                              style={{ fontSize: "11.5px", fontWeight: 800, padding: "2px 4px", borderRadius: "4px", border: "1px solid #cbd5e1", background: "#f8fafc", color: "#0f172a", outline: "none", width: "115px", textAlign: "center" }}
-                            />
+                          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "2px", whiteSpace: "nowrap" }}>
+                            <div style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                              <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#475569", textTransform: "uppercase", letterSpacing: "0.2px" }}>Microciclo:</span>
+                              <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#0f172a" }}>
+                                {`${currentWeekInfo.start.slice(8, 10)}/${currentWeekInfo.start.slice(5, 7)} - ${currentWeekInfo.end.slice(8, 10)}/${currentWeekInfo.end.slice(5, 7)}`}
+                              </span>
+                            </div>
+                            {(() => {
+                              const rivalFecha = currentWeekInfo.dates.find((d) => rivalesMap[d]?.nombre);
+                              const rivalInfo = rivalFecha ? rivalesMap[rivalFecha] : null;
+                              return (
+                                <div style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                                  <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#475569", textTransform: "uppercase", letterSpacing: "0.2px" }}>Rival:</span>
+                                  {rivalInfo?.escudo && (
+                                    <img
+                                      src={rivalInfo.escudo}
+                                      alt={rivalInfo.nombre}
+                                      style={{ width: "16px", height: "16px", objectFit: "contain" }}
+                                    />
+                                  )}
+                                  <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#1e3a8a" }}>
+                                    {rivalInfo?.nombre || "-"}
+                                  </span>
+                                </div>
+                              );
+                            })()}
                           </div>
-                          {(() => {
-                            const rivalFecha = currentWeekInfo.dates.find((d) => rivalesMap[d]?.nombre);
-                            const rivalInfo = rivalFecha ? rivalesMap[rivalFecha] : null;
-                            return (
-                              <div style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                                <span style={{ fontSize: "11px", fontWeight: 800, color: "#475569", textTransform: "uppercase", letterSpacing: "0.2px" }}>Rival:</span>
-                                {rivalInfo?.escudo && (
-                                  <img
-                                    src={rivalInfo.escudo}
-                                    alt={rivalInfo.nombre}
-                                    style={{ width: "18px", height: "18px", objectFit: "contain" }}
-                                  />
-                                )}
-                                <span style={{ fontSize: "11px", fontWeight: 800, color: "#1e3a8a" }}>
-                                  {rivalInfo?.nombre || "-"}
-                                </span>
-                              </div>
-                            );
-                          })()}
-                        </div>
                       </div>
                     </div>
 
@@ -3891,15 +3883,18 @@ function InformeGpsDiarioContent() {
             width: 100% !important;
             max-width: 100% !important;
             box-sizing: border-box !important;
-            padding: 4px 14px !important;
+            padding: 4px 16px !important;
             margin: 0 !important;
-            zoom: 0.78;
+            zoom: 0.75;
             overflow: hidden !important;
             page-break-inside: avoid !important;
           }
           .microciclo-player-charts-row {
             gap: 8px !important;
             margin-bottom: 8px !important;
+            max-width: 97% !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
           }
           .gps-chart-card {
             padding: 8px 10px !important;
