@@ -3880,10 +3880,6 @@ function InformeGpsDiarioContent() {
         )}
             <style jsx global>{`
         @media print {
-          @page {
-            size: A4 portrait;
-            margin: 4mm;
-          }
           html, body {
             width: 100% !important;
             max-width: 100% !important;
@@ -3895,7 +3891,7 @@ function InformeGpsDiarioContent() {
             width: 100% !important;
             max-width: 100% !important;
             box-sizing: border-box !important;
-            padding: 4px 8px !important;
+            padding: 4px 14px !important;
             margin: 0 !important;
             zoom: 0.78;
             overflow: hidden !important;
