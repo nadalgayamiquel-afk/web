@@ -3844,6 +3844,26 @@ function InformeGpsDiarioContent() {
         )}
             <style jsx global>{`
         @media print {
+          @page {
+            size: A4 portrait;
+            margin: 4mm;
+          }
+          html, body {
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow-x: hidden !important;
+          }
+          .general-report-card {
+            width: 100% !important;
+            max-width: 100% !important;
+            box-sizing: border-box !important;
+            padding-left: 8px !important;
+            padding-right: 8px !important;
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+          }
           .general-report-card.has-following-report {
             page-break-after: always !important;
           }
