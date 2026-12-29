@@ -6,7 +6,7 @@ import { comparePlayersByTacticalPosition } from "@/app/lib/posiciones";
 import React, { useEffect, useState, useRef, useMemo, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { getActiveJugadores, getGpsDatosReport, getOptimizadorSessionNumber, getRivalesBBDD } from "@/app/actions";
+import { getActiveJugadores, getGpsDatosReport, getOptimizadorSessionNumber, getRivalesBBDD, getReportePartidosData } from "@/app/actions";
 import { resolvePlanificacionMD } from "@/app/lib/planificacionMd";
 import { DISPONIBILIDADES, DisponibilidadCodigo, getSemaforoEstilos } from "@/app/lib/disponibilidad";
 import { getLiveClientSessionNumber } from "@/app/lib/sessionCounter";
@@ -924,16 +924,30 @@ function InformeGpsDiarioContent() {
 
   const [rivalesMap, setRivalesMap] = useState<Record<string, { nombre: string; escudo?: string }>>({});
   useEffect(() => {
-    getRivalesBBDD()
-      .then((list: any[]) => {
-        const m: Record<string, { nombre: string; escudo?: string }> = {};
-        (list || []).forEach((r: any) => {
-          const f = String(r.fecha || "").slice(0, 10);
-          if (f) m[f] = { nombre: r.rival || r.nombre || "", escudo: r.escudo || r.escudo_url || "" };
-        });
-        setRivalesMap(m);
-      })
-      .catch(() => {});
+    Promise.all([
+      getRivalesBBDD().catch(() => []),
+      getReportePartidosData().catch(() => null),
+    ]).then(([rivalesList, partidosRes]: [any[], any]) => {
+      const escudoByName: Record<string, string> = {};
+      (rivalesList || []).forEach((r: any) => {
+        const n = String(r.nombre || r.rival || "").trim().toLowerCase();
+        const esc = r.escudo_url || r.escudo || "";
+        if (n && esc) escudoByName[n] = esc;
+      });
+      const m: Record<string, { nombre: string; escudo?: string }> = {};
+      const partidos = partidosRes?.partidos || [];
+      partidos.forEach((p: any) => {
+        const f = String(p.fecha || "").slice(0, 10);
+        const nom = String(p.rival || p.nombre || "").trim();
+        if (f && nom) {
+          m[f] = {
+            nombre: nom,
+            escudo: p.escudo_url || p.escudo || escudoByName[nom.toLowerCase()] || "",
+          };
+        }
+      });
+      setRivalesMap(m);
+    });
   }, []);
 
   const [showMediaEquipo, setShowMediaEquipo] = useState<boolean>(true);
@@ -2616,12 +2630,12 @@ function InformeGpsDiarioContent() {
                           </h3>
                           <div style={{ width: "100%", height: 210 }}>
                             <ResponsiveContainer width="100%" height="90%">
-                              <ComposedChart data={weeklyPlayerData} margin={{ top: 22, right: 10, left: -15, bottom: 0 }}>
+                              <ComposedChart data={weeklyPlayerData} margin={{ top: 22, right: 16, left: -15, bottom: 0 }}>
                                 <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                                <XAxis dataKey="name" stroke="#000000" tick={{ fontSize: 9, fontWeight: 700 }} />
+                                <XAxis dataKey="name" stroke="#000000" tick={{ fontSize: 8.5, fontWeight: 700 }} padding={{ left: 12, right: 12 }} />
                                 <YAxis stroke="#000000" tick={{ fontSize: 9, fontWeight: 700, fill: "#000000" }} unit={def.unit ? ` ${def.unit}` : ""} domain={[0, 'auto'] as any} />
                                 <Tooltip contentStyle={{ borderRadius: "8px", fontSize: "11px" }} />
-                                <Bar dataKey={barKey} name="Jugador" fill="#1e3a8a" radius={[4, 4, 0, 0]} barSize={32}>
+                                <Bar dataKey={barKey} name="Jugador" fill="#1e3a8a" radius={[4, 4, 0, 0]} barSize={18}>
                                   <LabelList dataKey={barKey} position="insideBottom" fill="#ffffff" style={{ fontSize: "9px", fontWeight: 800 }} formatter={(val: any) => typeof val === "number" && val > 0 ? (val >= 100 ? Math.round(val).toLocaleString() : val.toLocaleString()) : ""} />
                                 </Bar>
                                 {!showMediaEquipo ? null : (
