@@ -923,6 +923,7 @@ function InformeGpsDiarioContent() {
   }
 
   const [rivalesMap, setRivalesMap] = useState<Record<string, { nombre: string; escudo?: string }>>({});
+  const [escudosCatalog, setEscudosCatalog] = useState<Record<string, string>>({});
   useEffect(() => {
     Promise.all([
       getRivalesBBDD().catch(() => []),
@@ -934,6 +935,7 @@ function InformeGpsDiarioContent() {
         const esc = r.escudo_url || r.escudo || "";
         if (n && esc) escudoByName[n] = esc;
       });
+      setEscudosCatalog(escudoByName);
       const m: Record<string, { nombre: string; escudo?: string }> = {};
       const partidos = partidosRes?.partidos || [];
       partidos.forEach((p: any) => {
@@ -2487,7 +2489,25 @@ function InformeGpsDiarioContent() {
                             </div>
                             {(() => {
                               const rivalFecha = currentWeekInfo.dates.find((d) => rivalesMap[d]?.nombre);
-                              const rivalInfo = rivalFecha ? rivalesMap[rivalFecha] : null;
+                              let rivalInfo = rivalFecha ? rivalesMap[rivalFecha] : null;
+                              if (!rivalInfo) {
+                                const mdRec = allRecords.find(
+                                  (r: any) =>
+                                    currentWeekInfo.dates.includes(r.fecha) &&
+                                    (String(r.md || "").toUpperCase() === "MD" || String(r.sesion || "").toUpperCase().includes("VS "))
+                                );
+                                const rawName = String(
+                                  mdRec?.rival || mdRec?.metricas?.Rival || mdRec?.sesion || mdRec?.metricas?.Sesion || ""
+                                )
+                                  .replace(/^VS\s+/i, "")
+                                  .trim();
+                                if (rawName && !/^(MD|ENTRENAMIENTO|PARTIDO)$/i.test(rawName)) {
+                                  rivalInfo = {
+                                    nombre: rawName,
+                                    escudo: escudosCatalog[rawName.toLowerCase()] || "",
+                                  };
+                                }
+                              }
                               return (
                                 <div style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
                                   <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#475569", textTransform: "uppercase", letterSpacing: "0.2px" }}>Rival:</span>
