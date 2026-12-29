@@ -510,15 +510,22 @@ export async function getAllGpsDatos() {
   let rawData: any[] = [];
   try {
     const supabase = getServerSupabase();
-    const { data, error } = await supabase
-      .from("gps_datos")
-      .select("*")
-      .order("fecha", { ascending: false });
+    let from = 0;
+    while (true) {
+      const { data, error } = await supabase
+        .from("gps_datos")
+        .select("*")
+        .order("fecha", { ascending: false })
+        .range(from, from + 999);
 
-    if (!error && data && data.length > 0) {
-      rawData = data;
-    } else if (error) {
-      console.warn("Error fetching gps_datos, usando backup maestro:", error.message);
+      if (error) {
+        console.warn("Error fetching gps_datos, usando backup maestro:", error.message);
+        break;
+      }
+      if (!data || data.length === 0) break;
+      rawData.push(...data);
+      if (data.length < 1000) break;
+      from += 1000;
     }
   } catch (err: any) {
     console.warn("Exception in getAllGpsDatos, usando backup maestro:", err?.message);
