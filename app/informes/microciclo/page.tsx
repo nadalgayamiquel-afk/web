@@ -3959,8 +3959,11 @@ function InformeGpsDiarioContent() {
             margin-bottom: 4px !important;
             font-size: 11px !important;
           }
+          .gps-chart-card > div:has(.recharts-responsive-container) {
+            height: 135px !important;
+          }
           .gps-chart-card .recharts-responsive-container {
-            height: 115px !important;
+            height: 125px !important;
           }
           .gps-chart-card .recharts-wrapper {
             zoom: 0.72;
