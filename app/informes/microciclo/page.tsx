@@ -924,6 +924,7 @@ function InformeGpsDiarioContent() {
 
   const [rivalesMap, setRivalesMap] = useState<Record<string, { nombre: string; escudo?: string }>>({});
   const [escudosCatalog, setEscudosCatalog] = useState<Record<string, string>>({});
+  const [manualRival, setManualRival] = useState<string>("");
   useEffect(() => {
     Promise.all([
       getRivalesBBDD().catch(() => []),
@@ -2519,19 +2520,29 @@ function InformeGpsDiarioContent() {
                                   };
                                 }
                               }
+                              const displayRival = manualRival.trim() || rivalInfo?.nombre || "";
+                              const displayEscudo = (manualRival.trim() ? escudosCatalog[manualRival.trim().toLowerCase()] : rivalInfo?.escudo) || "";
                               return (
                                 <div style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
                                   <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#475569", textTransform: "uppercase", letterSpacing: "0.2px" }}>Rival:</span>
-                                  {rivalInfo?.escudo && (
+                                  {displayEscudo && (
                                     <img
-                                      src={rivalInfo.escudo}
-                                      alt={rivalInfo.nombre}
+                                      src={displayEscudo}
+                                      alt={displayRival}
                                       style={{ width: "16px", height: "16px", objectFit: "contain" }}
                                     />
                                   )}
-                                  <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#1e3a8a" }}>
-                                    {rivalInfo?.nombre || "-"}
+                                  <span className="print-only" style={{ fontSize: "10.5px", fontWeight: 800, color: "#1e3a8a" }}>
+                                    {displayRival || "-"}
                                   </span>
+                                  <input
+                                    type="text"
+                                    value={manualRival}
+                                    onChange={(e) => setManualRival(e.target.value)}
+                                    placeholder={rivalInfo?.nombre || "Escribir rival..."}
+                                    className="clean-header-input no-print"
+                                    style={{ fontSize: "10.5px", fontWeight: 800, padding: "1px 4px", borderRadius: "4px", border: "1px solid #cbd5e1", background: "#f8fafc", color: "#1e3a8a", outline: "none", width: "110px", textAlign: "right" }}
+                                  />
                                 </div>
                               );
                             })()}
@@ -3949,7 +3960,7 @@ function InformeGpsDiarioContent() {
             font-size: 11px !important;
           }
           .gps-chart-card .recharts-responsive-container {
-            height: 155px !important;
+            height: 115px !important;
           }
           .gps-chart-card .recharts-wrapper {
             zoom: 0.72;
