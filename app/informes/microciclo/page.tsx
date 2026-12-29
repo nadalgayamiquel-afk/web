@@ -2491,7 +2491,7 @@ function InformeGpsDiarioContent() {
                               const rivalFecha = currentWeekInfo.dates.find((d) => rivalesMap[d]?.nombre);
                               let rivalInfo = rivalFecha ? rivalesMap[rivalFecha] : null;
                               if (!rivalInfo) {
-                                const mdRec = allRecords.find(
+                                const mdRec = (teamGpsRecords.length > 0 ? teamGpsRecords : playerGpsRecords).find(
                                   (r: any) =>
                                     currentWeekInfo.dates.includes(r.fecha) &&
                                     (String(r.md || "").toUpperCase() === "MD" || String(r.sesion || "").toUpperCase().includes("VS "))
