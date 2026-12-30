@@ -1212,11 +1212,11 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                         <div>
                           <button
                             type="button"
-                            className="no-print-plan"
+                            className={isOpen ? "no-print-plan" : ""}
                             onClick={() => setExpandedGymDates((prev) => ({ ...prev, [f]: !prev[f] }))}
                             style={{ padding: "2px 6px", borderRadius: "4px", border: "1px solid #86efac", background: "#f0fdf4", color: "#166534", fontSize: "9.5px", fontWeight: 700, cursor: "pointer" }}
                           >
-                            {gs.titulo || gs.nombre || "Gym"} {isOpen ? "▲" : "▼"}
+                            {gs.titulo || gs.nombre || "Gym"} <span className="no-print-plan">{isOpen ? "▲" : "▼"}</span>
                           </button>
                           {isOpen && (
                             <div style={{ marginTop: "4px", textAlign: "left", fontSize: "8px", lineHeight: "1.2", color: "#334155", background: "#f8fafc", padding: "4px", borderRadius: "4px", whiteSpace: "normal", wordBreak: "break-word", overflowWrap: "anywhere", border: "1px solid #e2e8f0" }}>
