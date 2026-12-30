@@ -1076,6 +1076,10 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                 )}
                 {favMetrics.map((m) => {
                   const rowVals = visibleDates.map((f) => {
+                    const manualStr = planByDate[f]?.[`gps_${m}`];
+                    if (manualStr !== undefined && manualStr !== "") {
+                      return parseFloat(String(manualStr).replace(",", ".")) || 0;
+                    }
                     const rows = playerGpsByDate[f] || [];
                     return rows.length > 0 ? rows.reduce((acc: number, r: any) => acc + getMetricVal(r.metricas, m), 0) : 0;
                   });
@@ -1101,7 +1105,29 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                             onChange={(e) => setTargetVal(`${m}_${f}`, e.target.value)}
                             style={{ position: "absolute", top: "1px", right: "2px", width: "42px", border: "none", background: "transparent", fontSize: "8px", fontWeight: 700, color: "#94a3b8", textAlign: "right", outline: "none", padding: 0 }}
                           />
-                          {val > 0 ? Math.round(val * 10) / 10 : "-"}
+                          <input
+                            type="text"
+                            placeholder="-"
+                            value={
+                              planByDate[f]?.[`gps_${m}`] !== undefined && planByDate[f]?.[`gps_${m}`] !== ""
+                                ? planByDate[f][`gps_${m}`]
+                                : val > 0
+                                  ? String(Math.round(val * 10) / 10)
+                                  : ""
+                            }
+                            onChange={(e) => updateDayPlan(f, `gps_${m}`, e.target.value)}
+                            style={{
+                              width: "100%",
+                              border: "none",
+                              background: "transparent",
+                              fontSize: "10.5px",
+                              fontWeight: val > 0 ? 700 : 400,
+                              color: val > 0 ? "#0f172a" : "#cbd5e1",
+                              textAlign: "center",
+                              outline: "none",
+                              padding: 0,
+                            }}
+                          />
                         </td>
                       );
                     })}
