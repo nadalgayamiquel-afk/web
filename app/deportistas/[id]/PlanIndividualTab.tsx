@@ -1491,7 +1491,15 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                                   );
                                 })}
                                 {showTotalCol && (
-                                  <td style={{ padding: "3px 4px", fontSize: "10px", textAlign: "center", fontWeight: 800, color: "#166534", background: "#fefce8" }}>
+                                  <td style={{ position: "relative", padding: "10px 4px 3px 4px", fontSize: "10px", textAlign: "center", fontWeight: 800, color: "#166534", background: "#fefce8" }}>
+                                    <input
+                                      type="text"
+                                      placeholder="·"
+                                      title="Total planificado (estilo sudoku)"
+                                      value={plannedTargets[`plan_total_${ac.id}`] || ""}
+                                      onChange={(e) => setTargetVal(`plan_total_${ac.id}`, e.target.value)}
+                                      style={{ position: "absolute", top: "1px", right: "2px", width: "36px", border: "none", background: "transparent", fontSize: "8px", fontWeight: 700, color: "#94a3b8", textAlign: "right", outline: "none", padding: 0 }}
+                                    />
                                     {totalHecho > 0 ? totalHecho : "-"}
                                   </td>
                                 )}

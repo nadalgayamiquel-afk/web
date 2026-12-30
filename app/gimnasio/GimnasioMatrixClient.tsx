@@ -1188,6 +1188,7 @@ export default function GimnasioMatrixClient({
       let series = '';
       let reps = '';
       let pesoKg = '';
+      let material = '';
 
       if (line.includes('\t') || line.includes(';') || line.includes('|')) {
         const sep = line.includes('\t') ? '\t' : line.includes(';') ? ';' : '|';
@@ -1198,10 +1199,12 @@ export default function GimnasioMatrixClient({
           series = s || '';
           reps = r || '';
           pesoKg = parts[2] || '';
+          material = parts[3] || '';
         } else {
           series = parts[1] || '';
           reps = parts[2] || '';
           pesoKg = parts[3] || '';
+          material = parts[4] || '';
         }
       } else {
         const m = line.match(/^(.*?)\s+(\d+)\s*[xX×]\s*(\d+(?:-\d+)?)(?:\s+(.+))?$/);
@@ -1210,6 +1213,16 @@ export default function GimnasioMatrixClient({
           series = m[2];
           reps = m[3];
           pesoKg = (m[4] || '').trim();
+        }
+      }
+
+      // Si en carga (pesoKg) hay palabras de material (Mancuerna, Goma, Kettlebell, Fitball, etc.), separarlas a material
+      if (pesoKg) {
+        const numMatch = pesoKg.match(/(\d+(?:[.,]\d+)?(?:\s*(?:kg|%))?)/i);
+        const textOnly = pesoKg.replace(/(\d+(?:[.,]\d+)?(?:\s*(?:kg|%))?)/gi, '').replace(/[-–—/]+/g, ' ').trim();
+        if (textOnly && /[a-zA-ZÀ-ÿ]{2,}/.test(textOnly)) {
+          material = material ? `${material} ${textOnly}`.trim() : textOnly;
+          pesoKg = numMatch ? numMatch[1].trim() : '';
         }
       }
 
@@ -1222,7 +1235,7 @@ export default function GimnasioMatrixClient({
         reps,
         pesoKg,
         rpe: null,
-        material: '',
+        material,
         velocidad: '',
         notas: '',
         showNotas: false,
