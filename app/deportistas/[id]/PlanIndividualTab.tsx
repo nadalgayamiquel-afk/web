@@ -1133,13 +1133,17 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                     })}
                     {showTotalCol && (() => {
                       const totalPlanned = visibleDates.reduce((acc, f) => acc + (parseFloat(String(plannedTargets[`${m}_${f}`] || "0").replace(",", ".")) || 0), 0);
+                      const manualTotal = plannedTargets[`ext_total_${m}`];
                       return (
                         <td style={{ position: "relative", padding: "10px 4px 3px 4px", fontSize: "10.5px", textAlign: "center", fontWeight: 900, color: "#1e3a8a", background: "#eff6ff" }}>
-                          {totalPlanned > 0 && (
-                            <span style={{ position: "absolute", top: "1px", right: "3px", fontSize: "8px", fontWeight: 700, color: "#94a3b8" }}>
-                              {Math.round(totalPlanned * 10) / 10}
-                            </span>
-                          )}
+                          <input
+                            type="text"
+                            placeholder="·"
+                            title="Total planificado (estilo sudoku)"
+                            value={manualTotal !== undefined ? manualTotal : (totalPlanned > 0 ? String(Math.round(totalPlanned * 10) / 10) : "")}
+                            onChange={(e) => setTargetVal(`ext_total_${m}`, e.target.value)}
+                            style={{ position: "absolute", top: "1px", right: "3px", width: "42px", border: "none", background: "transparent", fontSize: "8px", fontWeight: 700, color: "#94a3b8", textAlign: "right", outline: "none", padding: 0 }}
+                          />
                           {totalMetric > 0 ? Math.round(totalMetric * 10) / 10 : "-"}
                         </td>
                       );
@@ -1294,13 +1298,17 @@ export default function PlanIndividualTab({ jugador, gpsRecords = [], sesionesDi
                       ))}
                       {showTotalCol && (() => {
                         const totalPlannedZ = visibleDates.reduce((acc, f) => acc + (parseFloat(String(plannedTargets[`${zKey}_${f}`] || "0").replace(",", ".")) || 0), 0);
+                        const manualTotalZ = plannedTargets[`int_total_${zKey}`];
                         return (
                           <td style={{ position: "relative", padding: "10px 4px 3px 4px", fontSize: "10.5px", textAlign: "center", fontWeight: 900, color: "#991b1b", background: "#fef2f2" }}>
-                            {totalPlannedZ > 0 && (
-                              <span style={{ position: "absolute", top: "1px", right: "3px", fontSize: "8px", fontWeight: 700, color: "#94a3b8" }}>
-                                {Math.round(totalPlannedZ * 10) / 10}
-                              </span>
-                            )}
+                            <input
+                              type="text"
+                              placeholder="·"
+                              title="Total planificado (estilo sudoku)"
+                              value={manualTotalZ !== undefined ? manualTotalZ : (totalPlannedZ > 0 ? String(Math.round(totalPlannedZ * 10) / 10) : "")}
+                              onChange={(e) => setTargetVal(`int_total_${zKey}`, e.target.value)}
+                              style={{ position: "absolute", top: "1px", right: "3px", width: "42px", border: "none", background: "transparent", fontSize: "8px", fontWeight: 700, color: "#94a3b8", textAlign: "right", outline: "none", padding: 0 }}
+                            />
                             {totalZ > 0 ? `${Math.round(totalZ * 10) / 10} min` : "-"}
                           </td>
                         );
