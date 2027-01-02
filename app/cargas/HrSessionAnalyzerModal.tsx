@@ -128,8 +128,6 @@ export default function HrSessionAnalyzerModal({
     return buckets;
   }, [activeDevices, minTs, maxTs]);
 
-  if (!isOpen) return null;
-
   const handleLinkGpsCuts = () => {
     const extracted: HrTaskPeriod[] = [];
     const seen = new Set<string>();
@@ -330,6 +328,8 @@ export default function HrSessionAnalyzerModal({
       setIsSaving(false);
     }
   };
+
+  if (!isOpen) return null;
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.65)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", padding: "14px" }}>
