@@ -101,6 +101,13 @@ export default function HrSessionAnalyzerModal({
   const [lagOffsetSec, setLagOffsetSec] = useState<number>(0);
   const [saveToTests, setSaveToTests] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [dragState, setDragState] = useState<{
+    periodId: string;
+    edge: "start" | "end";
+    playerId?: string;
+    svgRectLeft: number;
+    svgRectWidth: number;
+  } | null>(null);
 
   // Media del equipo por bucket de 10s
   const teamSeries = useMemo(() => {
@@ -159,25 +166,103 @@ export default function HrSessionAnalyzerModal({
     );
   };
 
+  const handlePeriodEdgePointerDown = (
+    e: React.PointerEvent<SVGGElement>,
+    periodId: string,
+    edge: "start" | "end",
+    playerId?: string
+  ) => {
+    e.stopPropagation();
+    const svg = e.currentTarget.ownerSVGElement;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    setDragState({ periodId, edge, playerId, svgRectLeft: rect.left, svgRectWidth: rect.width });
+  };
+
+  React.useEffect(() => {
+    if (!dragState) return;
+    const onMove = (ev: PointerEvent) => {
+      const padLFrac = 42 / 760;
+      const padRFrac = 12 / 760;
+      const plotLeft = dragState.svgRectLeft + dragState.svgRectWidth * padLFrac;
+      const plotWidth = dragState.svgRectWidth * (1 - padLFrac - padRFrac);
+      const ratio = Math.max(0, Math.min(1, (ev.clientX - plotLeft) / Math.max(1, plotWidth)));
+      const newTs = Math.round(minTs + ratio * (maxTs - minTs));
+
+      setPeriods((prev) =>
+        prev.map((p) => {
+          if (p.id !== dragState.periodId) return p;
+          if (dragState.playerId) {
+            const cur = p.playerOverrides?.[dragState.playerId] || { startTs: p.startTs, endTs: p.endTs };
+            const updated =
+              dragState.edge === "start"
+                ? { startTs: Math.min(newTs, cur.endTs - 5000), endTs: cur.endTs }
+                : { startTs: cur.startTs, endTs: Math.max(newTs, cur.startTs + 5000) };
+            return { ...p, playerOverrides: { ...(p.playerOverrides || {}), [dragState.playerId]: updated } };
+          }
+          return dragState.edge === "start"
+            ? { ...p, startTs: Math.min(newTs, p.endTs - 5000) }
+            : { ...p, endTs: Math.max(newTs, p.startTs + 5000) };
+        })
+      );
+    };
+    const onUp = () => setDragState(null);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+  }, [dragState, minTs, maxTs]);
+
   const renderTimelineSvg = (samples: HrSample[], fcMax: number, playerId?: string) => {
-    const W = 720;
-    const H = 130;
+    const W = 760;
+    const H = 155;
+    const padL = 42;
+    const padR = 12;
+    const padT = 16;
+    const padB = 22;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
     const minBpm = Math.round(fcMax * 0.45);
     const maxBpm = Math.round(fcMax * 1.05);
-    const xOf = (ts: number) => ((ts - minTs) / Math.max(1, maxTs - minTs)) * W;
-    const yOf = (bpm: number) => H - ((Math.max(minBpm, Math.min(maxBpm, bpm)) - minBpm) / Math.max(1, maxBpm - minBpm)) * H;
+    const xOf = (ts: number) => padL + ((ts - minTs) / Math.max(1, maxTs - minTs)) * plotW;
+    const yOf = (bpm: number) => padT + plotH - ((Math.max(minBpm, Math.min(maxBpm, bpm)) - minBpm) / Math.max(1, maxBpm - minBpm)) * plotH;
 
     const pts = samples.map((s) => `${xOf(s.ts).toFixed(1)},${yOf(s.bpm).toFixed(1)}`).join(" ");
+    const xTicks = Array.from({ length: 7 }, (_, i) => minTs + (i / 6) * (maxTs - minTs));
 
     return (
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "130px", display: "block", borderRadius: "6px", border: "1px solid #cbd5e1", background: "#ffffff" }}>
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "155px", display: "block", borderRadius: "6px", border: "1px solid #cbd5e1", background: "#ffffff", userSelect: "none" }}>
         {ZONE_BANDS.map((z) => {
           const yTop = yOf(fcMax * z.maxPct);
           const yBot = yOf(fcMax * z.minPct);
+          const bpmVal = Math.round(fcMax * z.minPct);
           return (
-            <rect key={z.label} x={0} y={yTop} width={W} height={Math.max(0, yBot - yTop)} fill={z.color} />
+            <g key={z.label}>
+              <rect x={padL} y={yTop} width={plotW} height={Math.max(0, yBot - yTop)} fill={z.color} />
+              <line x1={padL} y1={yBot} x2={W - padR} y2={yBot} stroke="#e2e8f0" strokeWidth={0.7} />
+              <text x={padL - 4} y={yBot + 3} fontSize="8.5" fontWeight="700" fill="#475569" textAnchor="end">
+                {bpmVal}
+              </text>
+            </g>
           );
         })}
+        {/* Eje X: horas */}
+        <line x1={padL} y1={padT + plotH} x2={W - padR} y2={padT + plotH} stroke="#94a3b8" strokeWidth={1} />
+        {xTicks.map((t, i) => {
+          const x = xOf(t);
+          const label = new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+          return (
+            <g key={i}>
+              <line x1={x} y1={padT + plotH} x2={x} y2={padT + plotH + 4} stroke="#94a3b8" strokeWidth={1} />
+              <text x={x} y={H - 5} fontSize="8.5" fontWeight="700" fill="#475569" textAnchor="middle">
+                {label}
+              </text>
+            </g>
+          );
+        })}
+        {pts && <polyline fill="none" stroke="#dc2626" strokeWidth={1.8} points={pts} />}
         {periods.map((p) => {
           const ov = playerId ? p.playerOverrides?.[playerId] : undefined;
           const sTs = ov?.startTs ?? p.startTs;
@@ -186,14 +271,23 @@ export default function HrSessionAnalyzerModal({
           const x2 = xOf(eTs);
           return (
             <g key={p.id}>
-              <rect x={x1} y={0} width={Math.max(2, x2 - x1)} height={H} fill="rgba(30, 58, 138, 0.08)" stroke="#1e3a8a" strokeWidth={1.5} strokeDasharray="3 2" />
-              <text x={x1 + 4} y={12} fontSize="10" fontWeight="800" fill="#1e3a8a">
+              <rect x={x1} y={padT} width={Math.max(2, x2 - x1)} height={plotH} fill="rgba(30, 58, 138, 0.08)" stroke="#1e3a8a" strokeWidth={1.5} />
+              <text x={x1 + 5} y={padT + 11} fontSize="9.5" fontWeight="800" fill="#1e3a8a">
                 {p.name}
               </text>
+              {/* Handle inicio */}
+              <g onPointerDown={(e) => handlePeriodEdgePointerDown(e, p.id, "start", playerId)} style={{ cursor: "ew-resize" }}>
+                <rect x={x1 - 5} y={padT + plotH / 2 - 11} width={10} height={22} rx={4} fill="#ffffff" stroke="#1e3a8a" strokeWidth={1.5} />
+                <text x={x1} y={padT + plotH / 2 + 3} fontSize="9" fontWeight="900" fill="#1e3a8a" textAnchor="middle">⋮</text>
+              </g>
+              {/* Handle fin */}
+              <g onPointerDown={(e) => handlePeriodEdgePointerDown(e, p.id, "end", playerId)} style={{ cursor: "ew-resize" }}>
+                <rect x={x2 - 5} y={padT + plotH / 2 - 11} width={10} height={22} rx={4} fill="#ffffff" stroke="#1e3a8a" strokeWidth={1.5} />
+                <text x={x2} y={padT + plotH / 2 + 3} fontSize="9" fontWeight="900" fill="#1e3a8a" textAnchor="middle">⋮</text>
+              </g>
             </g>
           );
         })}
-        {pts && <polyline fill="none" stroke="#dc2626" strokeWidth={1.8} points={pts} />}
       </svg>
     );
   };
@@ -304,7 +398,7 @@ export default function HrSessionAnalyzerModal({
                 })}
               </select>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "10px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "10px" }}>
               {visibleDevices.map((d) => {
                 const jug = (jugadores || []).find((j: any) => j.id === d.playerId);
                 const fcMax = Number(jug?.fc_max || 190);
