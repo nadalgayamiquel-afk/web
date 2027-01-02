@@ -2696,7 +2696,16 @@ function CargasContent() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setIsRecordingSession((r) => !r)}
+                        onClick={() => {
+                          setIsRecordingSession((r) => {
+                            const next = !r;
+                            if (!next) {
+                              Object.values(activeBleRetryTimersRef.current).forEach((t) => clearInterval(t));
+                              activeBleRetryTimersRef.current = {};
+                            }
+                            return next;
+                          });
+                        }}
                         style={{
                           padding: "7px 14px",
                           borderRadius: "8px",
