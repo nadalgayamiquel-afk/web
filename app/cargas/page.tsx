@@ -405,6 +405,7 @@ function CargasContent() {
   const [isRecordingSession, setIsRecordingSession] = useState<boolean>(false);
   const [showHrAnalyzer, setShowHrAnalyzer] = useState<boolean>(false);
   const [hasPendingHrSession, setHasPendingHrSession] = useState<boolean>(false);
+  const [showFcMoreMenu, setShowFcMoreMenu] = useState<boolean>(false);
   const isRecordingRef = useRef<boolean>(false);
   useEffect(() => {
     isRecordingRef.current = isRecordingSession;
@@ -2785,13 +2786,6 @@ function CargasContent() {
                         >
                           ✂️ Corte
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowHrAnalyzer(true)}
-                          style={{ padding: "7px 10px", borderRadius: "8px", border: "none", background: "#1e3a8a", color: "#ffffff", fontSize: "11.5px", fontWeight: 800, cursor: "pointer" }}
-                        >
-                          📊 Analizar sesión
-                        </button>
                       </div>
                       <input
                         ref={hrFileInputRef}
@@ -2800,54 +2794,85 @@ function CargasContent() {
                         style={{ display: "none" }}
                         onChange={handleImportHrFile}
                       />
-                      <button
-                        type="button"
-                        onClick={() => hrFileInputRef.current?.click()}
-                        style={{
-                          padding: "7px 12px",
-                          borderRadius: "8px",
-                          border: "1px solid #cbd5e1",
-                          background: "#ffffff",
-                          color: "#0f172a",
-                          fontSize: "12px",
-                          fontWeight: 700,
-                          cursor: "pointer",
-                        }}
-                      >
-                        📂 Importar FIT/TCX/CSV
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setBleTabletMode((v) => !v)}
-                        style={{
-                          padding: "7px 12px",
-                          borderRadius: "8px",
-                          border: "1px solid #cbd5e1",
-                          background: bleTabletMode ? "#1e3a8a" : "#ffffff",
-                          color: bleTabletMode ? "#ffffff" : "#0f172a",
-                          fontSize: "12px",
-                          fontWeight: 800,
-                          cursor: "pointer",
-                        }}
-                      >
-                        📱 {bleTabletMode ? "Salir Visión Tablet" : "Visión Tablet"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowHybridAndKcal((v) => !v)}
-                        style={{
-                          padding: "5px 9px",
-                          borderRadius: "6px",
-                          border: "1px solid #e2e8f0",
-                          background: showHybridAndKcal ? "#e2e8f0" : "#f8fafc",
-                          color: "#475569",
-                          fontSize: "10.5px",
-                          fontWeight: 700,
-                          cursor: "pointer",
-                        }}
-                      >
-                        {showHybridAndKcal ? "Ocultar Hybrid / kcal" : "Ver Hybrid / kcal"}
-                      </button>
+                      <div style={{ position: "relative" }}>
+                        <button
+                          type="button"
+                          onClick={() => setShowFcMoreMenu((v) => !v)}
+                          title="Más opciones"
+                          style={{
+                            padding: "7px 11px",
+                            borderRadius: "8px",
+                            border: "1px solid #cbd5e1",
+                            background: "#ffffff",
+                            color: "#0f172a",
+                            fontSize: "13px",
+                            fontWeight: 900,
+                            cursor: "pointer",
+                          }}
+                        >
+                          ⋯
+                        </button>
+                        {showFcMoreMenu && (
+                          <div
+                            style={{
+                              position: "absolute",
+                              top: "calc(100% + 6px)",
+                              right: 0,
+                              background: "#ffffff",
+                              border: "1px solid #cbd5e1",
+                              borderRadius: "10px",
+                              boxShadow: "0 10px 25px rgba(0,0,0,0.12)",
+                              padding: "6px",
+                              zIndex: 50,
+                              minWidth: "190px",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: "4px",
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowFcMoreMenu(false);
+                                setShowHrAnalyzer(true);
+                              }}
+                              style={{ padding: "7px 10px", borderRadius: "6px", border: "none", background: "#eff6ff", color: "#1e3a8a", fontSize: "12px", fontWeight: 800, cursor: "pointer", textAlign: "left" }}
+                            >
+                              📊 Analizar sesión
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowFcMoreMenu(false);
+                                hrFileInputRef.current?.click();
+                              }}
+                              style={{ padding: "7px 10px", borderRadius: "6px", border: "none", background: "#f8fafc", color: "#0f172a", fontSize: "12px", fontWeight: 700, cursor: "pointer", textAlign: "left" }}
+                            >
+                              📂 Importar FIT/TCX/CSV
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowFcMoreMenu(false);
+                                setBleTabletMode((v) => !v);
+                              }}
+                              style={{ padding: "7px 10px", borderRadius: "6px", border: "none", background: "#f8fafc", color: "#0f172a", fontSize: "12px", fontWeight: 700, cursor: "pointer", textAlign: "left" }}
+                            >
+                              📱 {bleTabletMode ? "Salir Visión Tablet" : "Visión Tablet"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowFcMoreMenu(false);
+                                setShowHybridAndKcal((v) => !v);
+                              }}
+                              style={{ padding: "7px 10px", borderRadius: "6px", border: "none", background: "#f8fafc", color: "#0f172a", fontSize: "12px", fontWeight: 700, cursor: "pointer", textAlign: "left" }}
+                            >
+                              {showHybridAndKcal ? "Ocultar Hybrid / kcal" : "Ver Hybrid / kcal"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                   {bleError && (
@@ -2857,7 +2882,7 @@ function CargasContent() {
                   )}
                   {bleDevices.length === 0 ? (
                     <div style={{ background: "#f8fafc", padding: "12px", borderRadius: "8px", border: "1px solid #e2e8f0", fontSize: "12px", color: "#64748b", fontWeight: 600 }}>
-                      Ningún dispositivo conectado. Pulsa <strong>+ WHOOP</strong> o <strong>+ Amazfit</strong> para añadir pulseras.
+                      Ningún dispositivo conectado. Pulsa <strong>+ Añadir Dispositivo</strong> para conectar pulseras.
                     </div>
                   ) : (
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: "10px" }}>
