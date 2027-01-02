@@ -87,6 +87,7 @@ export default function HrSessionAnalyzerModal({
   const [activeTab, setActiveTab] = useState<"sesiones" | "cortar">("sesiones");
   const [sessionTitle, setSessionTitle] = useState<string>("Sesión de entrenamiento");
   const [linkedGps, setLinkedGps] = useState<boolean>(false);
+  const [openSessionMenuId, setOpenSessionMenuId] = useState<string | null>(null);
 
   const effectiveDevices = useMemo(() => {
     if (activeSavedSessionId === "LIVE") {
@@ -537,21 +538,89 @@ export default function HrSessionAnalyzerModal({
                             }}
                           />
                         </td>
-                        <td style={{ padding: "10px 12px", textAlign: "right" }}>
+                        <td style={{ padding: "10px 12px", textAlign: "right", position: "relative" }}>
                           <button
                             type="button"
-                            onClick={() => {
-                              setActiveSavedSessionId(ses.id);
-                              setSessionTitle(ses.title || "Sesión de entrenamiento");
-                              setLinkedGps(Boolean(ses.linkedGps));
-                              if (Array.isArray(ses.periods) && ses.periods.length > 0) setPeriods(ses.periods);
-                              setActiveTab("cortar");
-                            }}
-                            title="Abrir para cortar / analizar"
+                            onClick={() => setOpenSessionMenuId(openSessionMenuId === ses.id ? null : ses.id)}
+                            title="Opciones de sesión"
                             style={{ padding: "5px 9px", borderRadius: "6px", border: "none", background: "#86efac", color: "#14532d", fontWeight: 900, cursor: "pointer", fontSize: "13px" }}
                           >
-                            ☰
+                            ⋮
                           </button>
+                          {openSessionMenuId === ses.id && (
+                            <div
+                              style={{
+                                position: "absolute",
+                                right: "12px",
+                                top: "calc(100% - 4px)",
+                                background: "#ffffff",
+                                border: "1px solid #cbd5e1",
+                                borderRadius: "8px",
+                                boxShadow: "0 8px 20px rgba(0,0,0,0.15)",
+                                padding: "4px",
+                                zIndex: 60,
+                                minWidth: "155px",
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: "2px",
+                              }}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenSessionMenuId(null);
+                                  setActiveSavedSessionId(ses.id);
+                                  setSessionTitle(ses.title || "Sesión de entrenamiento");
+                                  setLinkedGps(Boolean(ses.linkedGps));
+                                  if (Array.isArray(ses.periods) && ses.periods.length > 0) setPeriods(ses.periods);
+                                  setActiveTab("cortar");
+                                }}
+                                style={{ padding: "6px 8px", borderRadius: "6px", border: "none", background: "transparent", color: "#0f172a", fontSize: "11.5px", fontWeight: 700, cursor: "pointer", textAlign: "left" }}
+                              >
+                                ✏️ Editar sesión
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenSessionMenuId(null);
+                                  const rows = ["Fecha,Sesión,Jugador,Hora,FC (ppm)"];
+                                  (ses.devices || []).forEach((d) => {
+                                    const jug = (jugadores || []).find((j: any) => j.id === d.playerId);
+                                    const pName = jug ? (jug.apodo || jug.nombre) : d.name;
+                                    (d.history || []).forEach((h) => {
+                                      rows.push(`"${ses.date}","${(ses.title || "Sesión").replace(/"/g, '""')}","${pName}","${fmtTime(h.ts)}",${h.bpm}`);
+                                    });
+                                  });
+                                  const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+                                  const url = URL.createObjectURL(blob);
+                                  const a = document.createElement("a");
+                                  a.href = url;
+                                  a.download = `FC_${ses.date}_${(ses.title || "sesion").replace(/\s+/g, "_")}.csv`;
+                                  a.click();
+                                  URL.revokeObjectURL(url);
+                                }}
+                                style={{ padding: "6px 8px", borderRadius: "6px", border: "none", background: "transparent", color: "#1e3a8a", fontSize: "11.5px", fontWeight: 700, cursor: "pointer", textAlign: "left" }}
+                              >
+                                📥 Exportar en CSV
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenSessionMenuId(null);
+                                  if (ses.id === "LIVE") {
+                                    try { localStorage.removeItem("ble_live_session_v1"); } catch {}
+                                  } else {
+                                    const next = savedSessions.filter((x) => x.id !== ses.id);
+                                    setSavedSessions(next);
+                                    try { localStorage.setItem("hr_analyzed_sessions_v1", JSON.stringify(next)); } catch {}
+                                  }
+                                }}
+                                style={{ padding: "6px 8px", borderRadius: "6px", border: "none", background: "transparent", color: "#dc2626", fontSize: "11.5px", fontWeight: 700, cursor: "pointer", textAlign: "left" }}
+                              >
+                                🗑️ Eliminar sesión
+                              </button>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );
