@@ -1,5 +1,7 @@
 'use server';
 
+import { redirect } from 'next/navigation';
+
 /**
  * Server Actions para la ficha de jugador e informes.
  * Ruta: app/actions.ts
@@ -288,6 +290,7 @@ export async function archiveJugadorFromForm(formData: FormData) {
   const id = String(formData.get('id') || '');
   if (!id) throw new Error('Falta el identificador del jugador');
   await archiveJugador(id);
+  redirect('/deportistas');
 }
 
 export async function getActiveJugadores() {
