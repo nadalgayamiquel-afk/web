@@ -407,6 +407,7 @@ function CargasContent() {
     isRecordingRef.current = isRecordingSession;
   }, [isRecordingSession]);
   const [taskNameInput, setTaskNameInput] = useState<string>("");
+  const [activityStartTime, setActivityStartTime] = useState<string>("");
   const [bleTaskSplits, setBleTaskSplits] = useState<Array<{ id: string; name: string; durationSec: number; zones: [number, number, number, number, number]; splitAt: string }>>([]);
   const [lastSplitSnapshot, setLastSplitSnapshot] = useState<[number, number, number, number, number]>([0, 0, 0, 0, 0]);
   const [playerHrZonesMap, setPlayerHrZonesMap] = useState<Record<string, [number, number, number, number]>>(() => {
@@ -2683,46 +2684,53 @@ function CargasContent() {
                       >
                         {isRecordingSession ? "⏹️ Parar Sesión" : "▶️ Iniciar Sesión"}
                       </button>
-                      {isRecordingSession && (
-                        <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "4px", flexWrap: "wrap" }}>
+                        <label style={{ display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "11px", fontWeight: 700, color: "#475569" }}>
+                          Inicio:
                           <input
-                            type="text"
-                            value={taskNameInput}
-                            onChange={(e) => setTaskNameInput(e.target.value)}
-                            placeholder={`Tarea ${bleTaskSplits.length + 1}`}
-                            style={{ padding: "6px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "11.5px", width: "110px", fontWeight: 700 }}
+                            type="time"
+                            value={activityStartTime}
+                            onChange={(e) => setActivityStartTime(e.target.value)}
+                            style={{ padding: "5px 6px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "11.5px", fontWeight: 700, background: "#ffffff" }}
                           />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const splitZones: [number, number, number, number, number] = [
-                                Math.max(0, totalZones[0] - lastSplitSnapshot[0]),
-                                Math.max(0, totalZones[1] - lastSplitSnapshot[1]),
-                                Math.max(0, totalZones[2] - lastSplitSnapshot[2]),
-                                Math.max(0, totalZones[3] - lastSplitSnapshot[3]),
-                                Math.max(0, totalZones[4] - lastSplitSnapshot[4]),
-                              ];
-                              const durSec = splitZones.reduce((a, b) => a + b, 0);
-                              const label = taskNameInput.trim() || `Tarea ${bleTaskSplits.length + 1}`;
-                              setBleTaskSplits((prev) => [
-                                ...prev,
-                                {
-                                  id: `split_${Date.now()}`,
-                                  name: label,
-                                  durationSec: durSec,
-                                  zones: splitZones,
-                                  splitAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
-                                },
-                              ]);
-                              setLastSplitSnapshot([...totalZones] as any);
-                              setTaskNameInput("");
-                            }}
-                            style={{ padding: "7px 10px", borderRadius: "8px", border: "none", background: "#f59e0b", color: "#ffffff", fontSize: "11.5px", fontWeight: 800, cursor: "pointer" }}
-                          >
-                            ✂️ Corte
-                          </button>
-                        </div>
-                      )}
+                        </label>
+                        <input
+                          type="text"
+                          value={taskNameInput}
+                          onChange={(e) => setTaskNameInput(e.target.value)}
+                          placeholder={`Tarea ${bleTaskSplits.length + 1}`}
+                          style={{ padding: "6px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "11.5px", width: "110px", fontWeight: 700 }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const splitZones: [number, number, number, number, number] = [
+                              Math.max(0, totalZones[0] - lastSplitSnapshot[0]),
+                              Math.max(0, totalZones[1] - lastSplitSnapshot[1]),
+                              Math.max(0, totalZones[2] - lastSplitSnapshot[2]),
+                              Math.max(0, totalZones[3] - lastSplitSnapshot[3]),
+                              Math.max(0, totalZones[4] - lastSplitSnapshot[4]),
+                            ];
+                            const durSec = splitZones.reduce((a, b) => a + b, 0);
+                            const label = taskNameInput.trim() || `Tarea ${bleTaskSplits.length + 1}`;
+                            setBleTaskSplits((prev) => [
+                              ...prev,
+                              {
+                                id: `split_${Date.now()}`,
+                                name: label,
+                                durationSec: durSec,
+                                zones: splitZones,
+                                splitAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+                              },
+                            ]);
+                            setLastSplitSnapshot([...totalZones] as any);
+                            setTaskNameInput("");
+                          }}
+                          style={{ padding: "7px 10px", borderRadius: "8px", border: "none", background: "#f59e0b", color: "#ffffff", fontSize: "11.5px", fontWeight: 800, cursor: "pointer" }}
+                        >
+                          ✂️ Corte
+                        </button>
+                      </div>
                       <input
                         ref={hrFileInputRef}
                         type="file"
