@@ -2,7 +2,7 @@
 
 import { pruneStaleFutureLocalStorage } from "@/app/lib/cleanStorage";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { updateSesionDia, batchUpdateSesionesDia, saveFullPlanificacionBBDD, updateEstadoDiarioJugador, fetchLiveWellnessSheet, updateFullBBDDRow, addLesion, saveLesionesDataServer, forceBackupSyncDataLocal, getEventosBloquesBBDD, saveClubConfig, upsertSingleRivalBBDD, getRivalesBBDD, saveSingleBloqueBBDD, getPlayerEventsBBDD, updatePlayerEventAssignmentBBDD, savePlayerEventAssignments, savePlayerCommentBBDD, deletePlayerCommentBBDD, syncWellnessCommentsBatchBBDD, saveTiposEventoConfig, saveMatchResultsServer } from "../actions";
+import { updateSesionDia, batchUpdateSesionesDia, saveFullPlanificacionBBDD, updateEstadoDiarioJugador, fetchLiveWellnessSheet, updateFullBBDDRow, addLesion, saveLesionesDataServer, forceBackupSyncDataLocal, getEventosBloquesBBDD, saveClubConfig, upsertSingleRivalBBDD, getRivalesBBDD, saveSingleBloqueBBDD, getPlayerEventsBBDD, updatePlayerEventAssignmentBBDD, savePlayerEventAssignments, savePlayerCommentBBDD, deletePlayerCommentBBDD, syncWellnessCommentsBatchBBDD, saveTiposEventoConfig, saveMatchResultsServer, getAllActivePlayerPlansServer } from "../actions";
 import { getDisponibilidadInfo, CODIGOS_MANUALES, normalizeDisponibilidadCodigo } from "@/app/lib/disponibilidad";
 import LesionControlModal, { LesionFormData } from "./LesionControlModal";
 import { findRivalEscudoUrl, getStoredRivales, saveStoredRivales, RivalConfig, syncRivalesFromBBDD } from "@/app/lib/rivales";
@@ -2941,6 +2941,11 @@ export function CalendarGrid({
   };
 
   const [editingTipoItem, setEditingTipoItem] = useState<TipoEventoConfig | null>(null);
+  const [activePlansByPlayer, setActivePlansByPlayer] = useState<Record<string, Array<{ id: string; nombre: string; inicio: string; fin: string }>>>({});
+  const [showPlanIndividualSection, setShowPlanIndividualSection] = useState<boolean>(true);
+  useEffect(() => {
+    getAllActivePlayerPlansServer().then((res) => setActivePlansByPlayer(res || {})).catch(() => {});
+  }, []);
   const [newTipoCodigo, setNewTipoCodigo] = useState<string>("");
   const [newTipoNombre, setNewTipoNombre] = useState<string>("");
   const [newTipoColor, setNewTipoColor] = useState<string>("#78350f");
@@ -8561,6 +8566,81 @@ export function CalendarGrid({
                 </>
               )}
 
+              {/* SECCIÓN PLAN INDIVIDUAL (SOLO JUGADORES CON PLAN ACTIVO HOY) */}
+              {(() => {
+                const playersWithPlan = jugadoresVisibles.filter((j: any) => (activePlansByPlayer[j.id]?.length || 0) > 0);
+                if (playersWithPlan.length === 0) return null;
+                return (
+                  <>
+                    <tr
+                      onClick={() => setShowPlanIndividualSection((v) => !v)}
+                      style={{ background: "#fef9c3", cursor: "pointer", borderTop: "2px solid #eab308", borderBottom: "1px solid #fde047" }}
+                    >
+                      <td
+                        style={{
+                          position: "sticky",
+                          left: 0,
+                          zIndex: 15,
+                          background: "#fef9c3",
+                          padding: "6px 10px",
+                          fontWeight: 900,
+                          fontSize: "11px",
+                          color: "#854d0e",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {showPlanIndividualSection ? "▼" : "▶"} 📋 PLAN INDIVIDUAL ({playersWithPlan.length})
+                      </td>
+                      <td colSpan={visibleDays.length} style={{ background: "#fef9c3" }} />
+                    </tr>
+                    {showPlanIndividualSection &&
+                      playersWithPlan.map((j: any) => {
+                        const pPlans = activePlansByPlayer[j.id] || [];
+                        return (
+                          <tr key={`plan_ind_${j.id}`} style={{ background: "#fefce8", borderBottom: "1px solid #fef08a" }}>
+                            <td
+                              style={{
+                                position: "sticky",
+                                left: 0,
+                                zIndex: 12,
+                                background: "#fef9c3",
+                                padding: "5px 10px",
+                                fontWeight: 800,
+                                fontSize: "11px",
+                                color: "#854d0e",
+                                borderRight: "1px solid #fde047",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              <a href={`/deportistas/${j.id}`} style={{ color: "#854d0e", textDecoration: "none" }}>
+                                {(j.apodo || j.nombre || "").toUpperCase()}
+                              </a>
+                            </td>
+                            {visibleDays.map((d: any) => {
+                              const activeOnDay = pPlans.filter((pl) => (!pl.inicio || pl.inicio <= d.fecha) && (!pl.fin || pl.fin >= d.fecha));
+                              return (
+                                <td
+                                  key={`plan_ind_${j.id}_${d.fecha}`}
+                                  style={{
+                                    padding: "4px 6px",
+                                    fontSize: "10px",
+                                    fontWeight: 800,
+                                    textAlign: "center",
+                                    color: activeOnDay.length > 0 ? "#854d0e" : "#cbd5e1",
+                                    background: activeOnDay.length > 0 ? "#fef9c3" : "#fefce8",
+                                    borderRight: "1px solid #fde047",
+                                  }}
+                                >
+                                  {activeOnDay.length > 0 ? activeOnDay.map((p) => p.nombre).join(", ") : "-"}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      })}
+                  </>
+                );
+              })()}
 
                 </tbody>
       </table>

@@ -7858,3 +7858,29 @@ export async function getAllJugadoresForDeportistas() {
   }
   return data || [];
 }
+
+export async function getAllActivePlayerPlansServer(): Promise<Record<string, Array<{ id: string; nombre: string; inicio: string; fin: string }>>> {
+  try {
+    const supabase = getServerSupabase();
+    const { data, error } = await supabase.from('player_profile_config').select('jugador_id, config');
+    if (error || !data) return {};
+    const today = new Date().toISOString().slice(0, 10);
+    const result: Record<string, Array<{ id: string; nombre: string; inicio: string; fin: string }>> = {};
+    data.forEach((row: any) => {
+      const plans = row?.config?.plans;
+      if (!Array.isArray(plans)) return;
+      const active = plans.filter((pl: any) => (!pl.inicio || pl.inicio <= today) && (!pl.fin || pl.fin >= today));
+      if (active.length > 0) {
+        result[row.jugador_id] = active.map((pl: any) => ({
+          id: String(pl.id || ''),
+          nombre: String(pl.nombre || 'Plan'),
+          inicio: String(pl.inicio || ''),
+          fin: String(pl.fin || ''),
+        }));
+      }
+    });
+    return result;
+  } catch {
+    return {};
+  }
+}
