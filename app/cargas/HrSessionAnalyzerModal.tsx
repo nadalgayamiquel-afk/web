@@ -73,9 +73,26 @@ export default function HrSessionAnalyzerModal({
   gpsRecordsForDate,
   onSaveSession,
 }: Props) {
+  const [savedSessions, setSavedSessions] = useState<Array<{ id: string; date: string; savedAt: number; periods: HrTaskPeriod[]; devices: HrDeviceSession[] }>>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = localStorage.getItem("hr_analyzed_sessions_v1");
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [activeSavedSessionId, setActiveSavedSessionId] = useState<string>("LIVE");
+
+  const effectiveDevices = useMemo(() => {
+    if (activeSavedSessionId === "LIVE") return devices;
+    const found = savedSessions.find((s) => s.id === activeSavedSessionId);
+    return found ? found.devices : devices;
+  }, [activeSavedSessionId, savedSessions, devices]);
+
   const activeDevices = useMemo(
-    () => devices.filter((d) => Array.isArray(d.history) && d.history.length > 0),
-    [devices]
+    () => effectiveDevices.filter((d) => Array.isArray(d.history) && d.history.length > 0),
+    [effectiveDevices]
   );
 
   const { minTs, maxTs } = useMemo(() => {
@@ -323,6 +340,13 @@ export default function HrSessionAnalyzerModal({
         };
       });
       await onSaveSession({ periods, saveToTests, summaryByPlayer });
+      try {
+        const entryId = activeSavedSessionId !== "LIVE" ? activeSavedSessionId : `hr_ses_${sessionDate}_${Date.now()}`;
+        const nextEntry = { id: entryId, date: sessionDate, savedAt: Date.now(), periods, devices: activeDevices };
+        const nextList = [nextEntry, ...savedSessions.filter((s) => s.id !== entryId)].slice(0, 30);
+        setSavedSessions(nextList);
+        localStorage.setItem("hr_analyzed_sessions_v1", JSON.stringify(nextList));
+      } catch {}
       onClose();
     } finally {
       setIsSaving(false);
@@ -335,7 +359,30 @@ export default function HrSessionAnalyzerModal({
     <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.65)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", padding: "14px" }}>
       <div style={{ background: "#ffffff", borderRadius: "14px", width: "100%", maxWidth: "1120px", maxHeight: "92vh", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 20px 50px rgba(0,0,0,0.3)" }}>
         <div style={{ padding: "12px 18px", background: "#0f172a", color: "#ffffff", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
-          <div style={{ fontWeight: 900, fontSize: "14px" }}>✂️ Analizar Sesión de Frecuencia Cardíaca ({sessionDate})</div>
+          <div style={{ fontWeight: 900, fontSize: "14px", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <span>✂️ Analizar Sesión de FC ({sessionDate})</span>
+            <select
+              value={activeSavedSessionId}
+              onChange={(e) => {
+                const val = e.target.value;
+                setActiveSavedSessionId(val);
+                if (val !== "LIVE") {
+                  const found = savedSessions.find((s) => s.id === val);
+                  if (found && Array.isArray(found.periods) && found.periods.length > 0) {
+                    setPeriods(found.periods);
+                  }
+                }
+              }}
+              style={{ padding: "4px 8px", borderRadius: "6px", border: "1px solid #475569", background: "#1e293b", color: "#ffffff", fontSize: "11.5px", fontWeight: 700 }}
+            >
+              <option value="LIVE">📡 Sesión actual / en directo</option>
+              {savedSessions.map((s) => (
+                <option key={s.id} value={s.id}>
+                  📁 {s.date} ({s.periods.length} cortes · {new Date(s.savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})
+                </option>
+              ))}
+            </select>
+          </div>
           <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
             <button type="button" onClick={handleLinkGpsCuts} style={{ padding: "6px 10px", borderRadius: "6px", border: "none", background: "#2563eb", color: "#ffffff", fontSize: "11.5px", fontWeight: 800, cursor: "pointer" }}>
               🔗 Enlazar cortes del GPS
