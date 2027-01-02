@@ -8591,7 +8591,7 @@ export function CalendarGrid({
                       >
                         {showPlanIndividualSection ? "▼" : "▶"} 📋 PLAN INDIVIDUAL ({playersWithPlan.length})
                       </td>
-                      <td colSpan={visibleDays.length} style={{ background: "#fef9c3" }} />
+                      <td colSpan={days.length} style={{ background: "#fef9c3" }} />
                     </tr>
                     {showPlanIndividualSection &&
                       playersWithPlan.map((j: any) => {
@@ -8616,7 +8616,7 @@ export function CalendarGrid({
                                 {(j.apodo || j.nombre || "").toUpperCase()}
                               </a>
                             </td>
-                            {visibleDays.map((d: any) => {
+                            {days.map((d: any) => {
                               const activeOnDay = pPlans.filter((pl) => (!pl.inicio || pl.inicio <= d.fecha) && (!pl.fin || pl.fin >= d.fecha));
                               return (
                                 <td
