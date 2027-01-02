@@ -451,8 +451,6 @@ export default function HrSessionAnalyzerModal({
               Cerrar
             </button>
           </div>
-          </>
-          )}
         </div>
 
         <div style={{ padding: "14px 18px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "14px" }}>
