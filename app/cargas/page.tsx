@@ -9,6 +9,7 @@ import { getDisponibilidadInfo } from "@/app/lib/disponibilidad";
 import { useClubConfig } from "@/app/lib/useClubConfig";
 import { ExternalDatabaseLinks, DEFAULT_EXTERNAL_LINKS } from "@/app/lib/externalLinks";
 import CargaExternaSection from "./CargaExternaSection";
+import HrSessionAnalyzerModal from "./HrSessionAnalyzerModal";
 import { resolvePlanificacionMD, getLocalStoragePlanificacionDays } from "@/app/lib/planificacionMd";
 import { findMatchingJugador, extractPlayerNameFromRow, extractDatesFromRow, isRowMatchingDate, normalizeDateStr } from "@/app/lib/playerMatching";
 import { supabase } from "@/lib/supabase";
@@ -402,6 +403,8 @@ function CargasContent() {
   const [bleTabletMode, setBleTabletMode] = useState<boolean>(false);
   const [selectedBleDetailId, setSelectedBleDetailId] = useState<string | null>(null);
   const [isRecordingSession, setIsRecordingSession] = useState<boolean>(false);
+  const [showHrAnalyzer, setShowHrAnalyzer] = useState<boolean>(false);
+  const [hasPendingHrSession, setHasPendingHrSession] = useState<boolean>(false);
   const isRecordingRef = useRef<boolean>(false);
   useEffect(() => {
     isRecordingRef.current = isRecordingSession;
@@ -2627,6 +2630,20 @@ function CargasContent() {
             {internaSeccion === "rpe" && (
               <div>
                 <div style={{ background: "#ffffff", padding: "16px", borderRadius: "12px", border: "1px solid #e2e6e3", boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
+                  {hasPendingHrSession && !isRecordingSession && (
+                    <div style={{ marginBottom: "12px", padding: "10px 14px", borderRadius: "8px", background: "#fef3c7", border: "1px solid #f59e0b", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
+                      <span style={{ fontSize: "12.5px", fontWeight: 800, color: "#92400e" }}>
+                        ⏳ Tienes una sesión de Frecuencia Cardíaca pendiente de analizar
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowHrAnalyzer(true)}
+                        style={{ padding: "6px 12px", borderRadius: "6px", border: "none", background: "#d97706", color: "#ffffff", fontSize: "12px", fontWeight: 800, cursor: "pointer" }}
+                      >
+                        ✂️ Analizar sesión
+                      </button>
+                    </div>
+                  )}
                   <h3 style={{ marginBottom: "10px", fontSize: "14.5px", fontWeight: 800, color: "var(--navy)" }}>Registro de sRPE por Jugador</h3>
                   <table style={{ width: "100%", borderCollapse: "collapse", color: "#0f172a", fontSize: "12.5px" }}>
                     <thead>
@@ -2702,6 +2719,9 @@ function CargasContent() {
                             if (!next) {
                               Object.values(activeBleRetryTimersRef.current).forEach((t) => clearInterval(t));
                               activeBleRetryTimersRef.current = {};
+                              if (bleDevicesRef.current.some((d) => d.history && d.history.length > 0)) {
+                                setHasPendingHrSession(true);
+                              }
                             }
                             return next;
                           });
@@ -2950,6 +2970,20 @@ function CargasContent() {
                   )}
                 </div>
                 <div style={{ background: "#ffffff", padding: "16px", borderRadius: "12px", border: "1px solid #e2e6e3", boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
+                  {hasPendingHrSession && !isRecordingSession && (
+                    <div style={{ marginBottom: "12px", padding: "10px 14px", borderRadius: "8px", background: "#fef3c7", border: "1px solid #f59e0b", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
+                      <span style={{ fontSize: "12.5px", fontWeight: 800, color: "#92400e" }}>
+                        ⏳ Tienes una sesión de Frecuencia Cardíaca pendiente de analizar
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowHrAnalyzer(true)}
+                        style={{ padding: "6px 12px", borderRadius: "6px", border: "none", background: "#d97706", color: "#ffffff", fontSize: "12px", fontWeight: 800, cursor: "pointer" }}
+                      >
+                        ✂️ Analizar sesión
+                      </button>
+                    </div>
+                  )}
                   <h3 style={{ marginBottom: "10px", fontSize: "14.5px", fontWeight: 800, color: "var(--navy)" }}>
                     Tiempo en Zonas de Frecuencia Cardíaca (Total Sesión: {mins(totalSecs)} min)
                   </h3>
@@ -3253,6 +3287,43 @@ function CargasContent() {
           </CargaExternaErrorBoundary>
         )}
       </section>
+      <HrSessionAnalyzerModal
+        isOpen={showHrAnalyzer}
+        onClose={() => setShowHrAnalyzer(false)}
+        sessionDate={selectedDate}
+        devices={bleDevices.map((d) => ({
+          id: d.id,
+          name: d.name,
+          playerId: d.playerId,
+          history: d.history || [],
+          zoneSeconds: d.zoneSeconds,
+          kcal: d.kcal,
+        }))}
+        jugadores={filteredJugadores || []}
+        gpsRecordsForDate={(gpsRecords || []).filter((r: any) => String(r.fecha || "").slice(0, 10) === selectedDate)}
+        onSaveSession={async ({ periods, saveToTests, summaryByPlayer }) => {
+          await supabase.from("fc_crudo").insert(
+            summaryByPlayer.map((s) => ({
+              fecha: selectedDate,
+              jugador_id: s.jugador_id,
+              jugador_nombre: s.jugador_nombre,
+              dispositivo: "ANALISIS_SESION",
+              fc: s.avgBpm,
+              zona: 0,
+              tarea: periods.map((p) => p.name).join("; ") || "Sesión FC",
+            }))
+          );
+          if (saveToTests) {
+            await supabase.from("testing_datasets").insert({
+              fecha: selectedDate,
+              tipo: "Frecuencia Cardíaca",
+              nombre: `FC Sesión ${selectedDate}`,
+              datos: summaryByPlayer,
+            });
+          }
+          setHasPendingHrSession(false);
+        }}
+      />
     </main>
   );
 }

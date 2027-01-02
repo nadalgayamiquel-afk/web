@@ -1,0 +1,342 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+
+export type HrSample = { ts: number; bpm: number; zone?: number };
+
+export type HrDeviceSession = {
+  id: string;
+  name: string;
+  playerId: string;
+  history: HrSample[];
+  zoneSeconds?: [number, number, number, number, number];
+  kcal?: number;
+};
+
+export type HrTaskPeriod = {
+  id: string;
+  name: string;
+  startTs: number;
+  endTs: number;
+  // Overrides por jugador_id: { [playerId]: { startTs, endTs } }
+  playerOverrides?: Record<string, { startTs: number; endTs: number }>;
+};
+
+type Props = {
+  isOpen: boolean;
+  onClose: () => void;
+  sessionDate: string;
+  devices: HrDeviceSession[];
+  jugadores: any[];
+  gpsRecordsForDate: any[];
+  onSaveSession: (payload: {
+    periods: HrTaskPeriod[];
+    saveToTests: boolean;
+    summaryByPlayer: Array<{
+      jugador_id: string;
+      jugador_nombre: string;
+      zones: [number, number, number, number, number];
+      avgBpm: number;
+      maxBpm: number;
+      durationSec: number;
+    }>;
+  }) => Promise<void>;
+};
+
+const ZONE_BANDS = [
+  { label: "Z1", minPct: 0.5, maxPct: 0.6, color: "rgba(148, 163, 184, 0.18)" },
+  { label: "Z2", minPct: 0.6, maxPct: 0.7, color: "rgba(59, 130, 246, 0.18)" },
+  { label: "Z3", minPct: 0.7, maxPct: 0.8, color: "rgba(34, 197, 94, 0.18)" },
+  { label: "Z4", minPct: 0.8, maxPct: 0.9, color: "rgba(245, 158, 11, 0.22)" },
+  { label: "Z5", minPct: 0.9, maxPct: 1.05, color: "rgba(239, 68, 68, 0.22)" },
+];
+
+function fmtTime(ts: number): string {
+  const d = new Date(ts);
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+function parseTimeOnDate(dateStr: string, hhmmss: string): number | null {
+  const m = String(hhmmss || "").trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (!m) return null;
+  const d = new Date(`${dateStr}T${m[1].padStart(2, "0")}:${m[2]}:${m[3] || "00"}`);
+  const t = d.getTime();
+  return Number.isFinite(t) ? t : null;
+}
+
+export default function HrSessionAnalyzerModal({
+  isOpen,
+  onClose,
+  sessionDate,
+  devices,
+  jugadores,
+  gpsRecordsForDate,
+  onSaveSession,
+}: Props) {
+  const activeDevices = useMemo(
+    () => devices.filter((d) => Array.isArray(d.history) && d.history.length > 0),
+    [devices]
+  );
+
+  const { minTs, maxTs } = useMemo(() => {
+    let min = Infinity;
+    let max = -Infinity;
+    activeDevices.forEach((d) => {
+      d.history.forEach((h) => {
+        if (h.ts < min) min = h.ts;
+        if (h.ts > max) max = h.ts;
+      });
+    });
+    if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) {
+      const now = Date.now();
+      return { minTs: now - 3600 * 1000, maxTs: now };
+    }
+    return { minTs: min, maxTs: max };
+  }, [activeDevices]);
+
+  const [periods, setPeriods] = useState<HrTaskPeriod[]>(() => [
+    { id: `p_${Date.now()}`, name: "Sesión Completa", startTs: minTs, endTs: maxTs },
+  ]);
+  const [selectedPlayerFilter, setSelectedPlayerFilter] = useState<string>("ALL");
+  const [lagOffsetSec, setLagOffsetSec] = useState<number>(0);
+  const [saveToTests, setSaveToTests] = useState<boolean>(false);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+
+  if (!isOpen) return null;
+
+  // Media del equipo por bucket de 10s
+  const teamSeries = useMemo(() => {
+    const step = 10000;
+    const buckets: Array<{ ts: number; bpm: number }> = [];
+    for (let t = minTs; t <= maxTs; t += step) {
+      let sum = 0;
+      let cnt = 0;
+      activeDevices.forEach((d) => {
+        const s = d.history.find((h) => Math.abs(h.ts - t) <= step / 2);
+        if (s && s.bpm > 0) {
+          sum += s.bpm;
+          cnt++;
+        }
+      });
+      if (cnt > 0) buckets.push({ ts: t, bpm: Math.round(sum / cnt) });
+    }
+    return buckets;
+  }, [activeDevices, minTs, maxTs]);
+
+  const handleLinkGpsCuts = () => {
+    const extracted: HrTaskPeriod[] = [];
+    const seen = new Set<string>();
+    (gpsRecordsForDate || []).forEach((r: any, idx: number) => {
+      const tName = String(r.tarea || r.metricas?.Tarea || r.metricas?.tarea || r.drill || "").trim();
+      if (!tName || /^(total|session|sesión|full)$/i.test(tName) || seen.has(tName.toLowerCase())) return;
+      seen.add(tName.toLowerCase());
+      const startStr = r.hora_inicio || r.metricas?.["Hora Inicio"] || r.metricas?.Inicio || "";
+      const endStr = r.hora_fin || r.metricas?.["Hora Fin"] || r.metricas?.Fin || "";
+      const sTs = parseTimeOnDate(sessionDate, startStr) ?? minTs + idx * 10 * 60000;
+      const eTs = parseTimeOnDate(sessionDate, endStr) ?? Math.min(maxTs, sTs + 12 * 60000);
+      extracted.push({
+        id: `gps_${Date.now()}_${idx}`,
+        name: tName,
+        startTs: Math.max(minTs, Math.min(maxTs, sTs + lagOffsetSec * 1000)),
+        endTs: Math.max(minTs, Math.min(maxTs, eTs + lagOffsetSec * 1000)),
+      });
+    });
+    if (extracted.length > 0) {
+      setPeriods(extracted);
+    } else {
+      alert("No se encontraron tareas con horario en DB GPS para esta fecha. Puedes añadir cortes manuales.");
+    }
+  };
+
+  const handleShiftAll = (deltaSec: number) => {
+    setLagOffsetSec((prev) => prev + deltaSec);
+    setPeriods((prev) =>
+      prev.map((p) => ({
+        ...p,
+        startTs: Math.max(minTs, Math.min(maxTs, p.startTs + deltaSec * 1000)),
+        endTs: Math.max(minTs, Math.min(maxTs, p.endTs + deltaSec * 1000)),
+      }))
+    );
+  };
+
+  const renderTimelineSvg = (samples: HrSample[], fcMax: number, playerId?: string) => {
+    const W = 720;
+    const H = 130;
+    const minBpm = Math.round(fcMax * 0.45);
+    const maxBpm = Math.round(fcMax * 1.05);
+    const xOf = (ts: number) => ((ts - minTs) / Math.max(1, maxTs - minTs)) * W;
+    const yOf = (bpm: number) => H - ((Math.max(minBpm, Math.min(maxBpm, bpm)) - minBpm) / Math.max(1, maxBpm - minBpm)) * H;
+
+    const pts = samples.map((s) => `${xOf(s.ts).toFixed(1)},${yOf(s.bpm).toFixed(1)}`).join(" ");
+
+    return (
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "130px", display: "block", borderRadius: "6px", border: "1px solid #cbd5e1", background: "#ffffff" }}>
+        {ZONE_BANDS.map((z) => {
+          const yTop = yOf(fcMax * z.maxPct);
+          const yBot = yOf(fcMax * z.minPct);
+          return (
+            <rect key={z.label} x={0} y={yTop} width={W} height={Math.max(0, yBot - yTop)} fill={z.color} />
+          );
+        })}
+        {periods.map((p) => {
+          const ov = playerId ? p.playerOverrides?.[playerId] : undefined;
+          const sTs = ov?.startTs ?? p.startTs;
+          const eTs = ov?.endTs ?? p.endTs;
+          const x1 = xOf(sTs);
+          const x2 = xOf(eTs);
+          return (
+            <g key={p.id}>
+              <rect x={x1} y={0} width={Math.max(2, x2 - x1)} height={H} fill="rgba(30, 58, 138, 0.08)" stroke="#1e3a8a" strokeWidth={1.5} strokeDasharray="3 2" />
+              <text x={x1 + 4} y={12} fontSize="10" fontWeight="800" fill="#1e3a8a">
+                {p.name}
+              </text>
+            </g>
+          );
+        })}
+        {pts && <polyline fill="none" stroke="#dc2626" strokeWidth={1.8} points={pts} />}
+      </svg>
+    );
+  };
+
+  const visibleDevices = selectedPlayerFilter === "ALL"
+    ? activeDevices
+    : activeDevices.filter((d) => d.playerId === selectedPlayerFilter);
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      const summaryByPlayer = activeDevices.map((d) => {
+        const jug = (jugadores || []).find((j: any) => j.id === d.playerId);
+        const fcMax = Number(jug?.fc_max || 190);
+        const zones: [number, number, number, number, number] = [0, 0, 0, 0, 0];
+        let sum = 0;
+        let maxBpm = 0;
+        d.history.forEach((h) => {
+          sum += h.bpm;
+          if (h.bpm > maxBpm) maxBpm = h.bpm;
+          const pct = h.bpm / fcMax;
+          if (pct >= 0.9) zones[4]++;
+          else if (pct >= 0.8) zones[3]++;
+          else if (pct >= 0.7) zones[2]++;
+          else if (pct >= 0.6) zones[1]++;
+          else zones[0]++;
+        });
+        return {
+          jugador_id: d.playerId || d.id,
+          jugador_nombre: jug ? (jug.apodo || jug.nombre) : d.name,
+          zones,
+          avgBpm: d.history.length > 0 ? Math.round(sum / d.history.length) : 0,
+          maxBpm,
+          durationSec: d.history.length,
+        };
+      });
+      await onSaveSession({ periods, saveToTests, summaryByPlayer });
+      onClose();
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.65)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", padding: "14px" }}>
+      <div style={{ background: "#ffffff", borderRadius: "14px", width: "100%", maxWidth: "1120px", maxHeight: "92vh", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 20px 50px rgba(0,0,0,0.3)" }}>
+        <div style={{ padding: "12px 18px", background: "#0f172a", color: "#ffffff", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
+          <div style={{ fontWeight: 900, fontSize: "14px" }}>✂️ Analizar Sesión de Frecuencia Cardíaca ({sessionDate})</div>
+          <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+            <button type="button" onClick={handleLinkGpsCuts} style={{ padding: "6px 10px", borderRadius: "6px", border: "none", background: "#2563eb", color: "#ffffff", fontSize: "11.5px", fontWeight: 800, cursor: "pointer" }}>
+              🔗 Enlazar cortes del GPS
+            </button>
+            <button
+              type="button"
+              onClick={() => setPeriods((prev) => [...prev, { id: `m_${Date.now()}`, name: `Tarea ${prev.length + 1}`, startTs: minTs, endTs: maxTs }])}
+              style={{ padding: "6px 10px", borderRadius: "6px", border: "none", background: "#f59e0b", color: "#ffffff", fontSize: "11.5px", fontWeight: 800, cursor: "pointer" }}
+            >
+              + Corte manual
+            </button>
+            <button type="button" onClick={() => handleShiftAll(-15)} style={{ padding: "5px 8px", borderRadius: "6px", border: "1px solid #475569", background: "transparent", color: "#ffffff", fontSize: "11px", fontWeight: 700, cursor: "pointer" }}>
+              ◀ -15s
+            </button>
+            <button type="button" onClick={() => handleShiftAll(15)} style={{ padding: "5px 8px", borderRadius: "6px", border: "1px solid #475569", background: "transparent", color: "#ffffff", fontSize: "11px", fontWeight: 700, cursor: "pointer" }}>
+              +15s ▶
+            </button>
+            <button type="button" onClick={onClose} style={{ padding: "6px 10px", borderRadius: "6px", border: "none", background: "#ef4444", color: "#ffffff", fontSize: "11.5px", fontWeight: 800, cursor: "pointer" }}>
+              Cerrar
+            </button>
+          </div>
+        </div>
+
+        <div style={{ padding: "14px 18px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "14px" }}>
+          {/* Cortes / Periodos */}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", background: "#f8fafc", padding: "10px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+            {periods.map((p) => (
+              <div key={p.id} style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#ffffff", padding: "4px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "11px" }}>
+                <input
+                  type="text"
+                  value={p.name}
+                  onChange={(e) => setPeriods((prev) => prev.map((x) => (x.id === p.id ? { ...x, name: e.target.value } : x)))}
+                  style={{ border: "none", fontWeight: 800, width: "110px", outline: "none", color: "#0f172a" }}
+                />
+                <span style={{ color: "#64748b", fontWeight: 700 }}>{fmtTime(p.startTs)} - {fmtTime(p.endTs)}</span>
+                <button type="button" onClick={() => setPeriods((prev) => prev.filter((x) => x.id !== p.id))} style={{ border: "none", background: "transparent", color: "#dc2626", fontWeight: 900, cursor: "pointer" }}>✕</button>
+              </div>
+            ))}
+          </div>
+
+          {/* Equipo */}
+          <div>
+            <div style={{ fontWeight: 900, fontSize: "12px", color: "#1e3a8a", marginBottom: "4px" }}>EQUIPO (Media FC · Zonas de FC)</div>
+            {renderTimelineSvg(teamSeries, 190)}
+          </div>
+
+          {/* Jugadores (todos o filtrado) */}
+          <div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "8px" }}>
+              <span style={{ fontWeight: 900, fontSize: "12px", color: "#0f172a" }}>JUGADORES INDIVIDUALES ({visibleDevices.length})</span>
+              <select value={selectedPlayerFilter} onChange={(e) => setSelectedPlayerFilter(e.target.value)} style={{ padding: "4px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "11.5px", fontWeight: 700 }}>
+                <option value="ALL">Todos los jugadores ({activeDevices.length})</option>
+                {activeDevices.map((d) => {
+                  const jug = (jugadores || []).find((j: any) => j.id === d.playerId);
+                  return (
+                    <option key={d.id} value={d.playerId || d.id}>
+                      {jug ? (jug.apodo || jug.nombre) : d.name}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "10px" }}>
+              {visibleDevices.map((d) => {
+                const jug = (jugadores || []).find((j: any) => j.id === d.playerId);
+                const fcMax = Number(jug?.fc_max || 190);
+                return (
+                  <div key={d.id} style={{ background: "#f8fafc", padding: "8px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", fontWeight: 800, marginBottom: "4px" }}>
+                      <span>{jug ? (jug.apodo || jug.nombre).toUpperCase() : d.name}</span>
+                      <span style={{ color: "#64748b" }}>FC Máx: {fcMax} ppm</span>
+                    </div>
+                    {renderTimelineSvg(d.history, fcMax, d.playerId)}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div style={{ padding: "10px 18px", borderTop: "1px solid #e2e8f0", background: "#f8fafc", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", fontWeight: 800, color: "#0f172a", cursor: "pointer" }}>
+            <input type="checkbox" checked={saveToTests} onChange={(e) => setSaveToTests(e.target.checked)} />
+            Guardar también en Tests (Datos físicos del deportista)
+          </label>
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={handleSave}
+            style={{ padding: "8px 16px", borderRadius: "8px", border: "none", background: "#16a34a", color: "#ffffff", fontSize: "12.5px", fontWeight: 900, cursor: "pointer" }}
+          >
+            {isSaving ? "Guardando..." : "💾 Guardar Sesión Analizada en BBDD"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
