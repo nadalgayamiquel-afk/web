@@ -2785,6 +2785,13 @@ function CargasContent() {
                         >
                           ✂️ Corte
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowHrAnalyzer(true)}
+                          style={{ padding: "7px 10px", borderRadius: "8px", border: "none", background: "#1e3a8a", color: "#ffffff", fontSize: "11.5px", fontWeight: 800, cursor: "pointer" }}
+                        >
+                          📊 Analizar / Cortes
+                        </button>
                       </div>
                       <input
                         ref={hrFileInputRef}
