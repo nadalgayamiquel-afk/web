@@ -474,13 +474,39 @@ function CargasContent() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    try {
+      const raw = localStorage.getItem("ble_live_session_v1");
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      const savedAt = Number(parsed?.savedAt || 0);
+      if (savedAt && Date.now() - savedAt < 3600 * 1000) {
+        if (Array.isArray(parsed.splits) && parsed.splits.length > 0) {
+          setBleTaskSplits(parsed.splits);
+        }
+        if (parsed.activityStartTime) {
+          setActivityStartTime(parsed.activityStartTime);
+        }
+        if (Array.isArray(parsed.lastSplitSnapshot) && parsed.lastSplitSnapshot.length === 5) {
+          setLastSplitSnapshot(parsed.lastSplitSnapshot);
+        }
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
     const today = new Date().toISOString().slice(0, 10);
     try {
       const payload = {
         date: today,
+        savedAt: Date.now(),
+        activityStartTime,
+        lastSplitSnapshot,
         splits: bleTaskSplits,
         devices: bleDevices.map((d) => ({
           id: d.id,
+          name: d.name,
+          playerId: d.playerId,
           zoneSeconds: d.zoneSeconds,
           kcal: d.kcal,
           history: d.history,
@@ -488,7 +514,7 @@ function CargasContent() {
       };
       localStorage.setItem("ble_live_session_v1", JSON.stringify(payload));
     } catch {}
-  }, [bleDevices, bleTaskSplits]);
+  }, [bleDevices, bleTaskSplits, activityStartTime, lastSplitSnapshot]);
 
   const bleCrudoBufferRef = useRef<Array<{
     fecha: string;
