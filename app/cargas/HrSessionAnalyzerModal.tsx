@@ -74,7 +74,7 @@ export default function HrSessionAnalyzerModal({
   gpsRecordsForDate,
   onSaveSession,
 }: Props) {
-  const [savedSessions, setSavedSessions] = useState<Array<{ id: string; date: string; savedAt: number; periods: HrTaskPeriod[]; devices: HrDeviceSession[] }>>(() => {
+  const [savedSessions, setSavedSessions] = useState<Array<{ id: string; title?: string; date: string; savedAt: number; linkedGps?: boolean; periods: HrTaskPeriod[]; devices: HrDeviceSession[] }>>(() => {
     if (typeof window === "undefined") return [];
     try {
       const raw = localStorage.getItem("hr_analyzed_sessions_v1");
@@ -84,6 +84,9 @@ export default function HrSessionAnalyzerModal({
     }
   });
   const [activeSavedSessionId, setActiveSavedSessionId] = useState<string>("LIVE");
+  const [activeTab, setActiveTab] = useState<"sesiones" | "cortar">("sesiones");
+  const [sessionTitle, setSessionTitle] = useState<string>("Sesión de entrenamiento");
+  const [linkedGps, setLinkedGps] = useState<boolean>(false);
 
   const effectiveDevices = useMemo(() => {
     if (activeSavedSessionId === "LIVE") return devices;
@@ -167,6 +170,7 @@ export default function HrSessionAnalyzerModal({
     });
     if (extracted.length > 0) {
       setPeriods(extracted);
+      setLinkedGps(true);
     } else {
       alert("No se encontraron tareas con horario en DB GPS para esta fecha. Puedes añadir cortes manuales.");
     }
@@ -348,7 +352,7 @@ export default function HrSessionAnalyzerModal({
       await onSaveSession({ periods, saveToTests, summaryByPlayer });
       try {
         const entryId = activeSavedSessionId !== "LIVE" ? activeSavedSessionId : `hr_ses_${sessionDate}_${Date.now()}`;
-        const nextEntry = { id: entryId, date: sessionDate, savedAt: Date.now(), periods, devices: activeDevices };
+        const nextEntry = { id: entryId, title: sessionTitle.trim() || "Sesión de entrenamiento", date: sessionDate, savedAt: Date.now(), linkedGps, periods, devices: activeDevices };
         const nextList = [nextEntry, ...savedSessions.filter((s) => s.id !== entryId)].slice(0, 30);
         setSavedSessions(nextList);
         localStorage.setItem("hr_analyzed_sessions_v1", JSON.stringify(nextList));
@@ -366,28 +370,31 @@ export default function HrSessionAnalyzerModal({
       <div style={{ background: "#ffffff", borderRadius: "14px", width: "100%", maxWidth: "1120px", maxHeight: "92vh", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 20px 50px rgba(0,0,0,0.3)" }}>
         <div style={{ padding: "12px 18px", background: "#0f172a", color: "#ffffff", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
           <div style={{ fontWeight: 900, fontSize: "14px", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            <span>✂️ Analizar Sesión de FC ({sessionDate})</span>
-            <select
-              value={activeSavedSessionId}
-              onChange={(e) => {
-                const val = e.target.value;
-                setActiveSavedSessionId(val);
-                if (val !== "LIVE") {
-                  const found = savedSessions.find((s) => s.id === val);
-                  if (found && Array.isArray(found.periods) && found.periods.length > 0) {
-                    setPeriods(found.periods);
-                  }
-                }
-              }}
-              style={{ padding: "4px 8px", borderRadius: "6px", border: "1px solid #475569", background: "#1e293b", color: "#ffffff", fontSize: "11.5px", fontWeight: 700 }}
-            >
-              <option value="LIVE">📡 Sesión actual / en directo</option>
-              {savedSessions.map((s) => (
-                <option key={s.id} value={s.id}>
-                  📁 {s.date} ({s.periods.length} cortes · {new Date(s.savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})
-                </option>
-              ))}
-            </select>
+            <div style={{ display: "inline-flex", background: "#1e293b", padding: "3px", borderRadius: "8px", gap: "3px" }}>
+              <button
+                type="button"
+                onClick={() => setActiveTab("sesiones")}
+                style={{ padding: "5px 10px", borderRadius: "6px", border: "none", background: activeTab === "sesiones" ? "#ffffff" : "transparent", color: activeTab === "sesiones" ? "#0f172a" : "#cbd5e1", fontSize: "11.5px", fontWeight: 800, cursor: "pointer" }}
+              >
+                📋 Sesiones ({savedSessions.length + (devices.some((d) => d.history?.length > 0) ? 1 : 0)})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("cortar")}
+                style={{ padding: "5px 10px", borderRadius: "6px", border: "none", background: activeTab === "cortar" ? "#ffffff" : "transparent", color: activeTab === "cortar" ? "#0f172a" : "#cbd5e1", fontSize: "11.5px", fontWeight: 800, cursor: "pointer" }}
+              >
+                ✂️ Cortar / Analizar
+              </button>
+            </div>
+            {activeTab === "cortar" && (
+              <input
+                type="text"
+                value={sessionTitle}
+                onChange={(e) => setSessionTitle(e.target.value)}
+                placeholder="Título de la sesión..."
+                style={{ padding: "4px 8px", borderRadius: "6px", border: "1px solid #475569", background: "#1e293b", color: "#ffffff", fontSize: "12px", fontWeight: 800, width: "190px", outline: "none" }}
+              />
+            )}
           </div>
           <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
             <button type="button" onClick={handleLinkGpsCuts} style={{ padding: "6px 10px", borderRadius: "6px", border: "none", background: "#2563eb", color: "#ffffff", fontSize: "11.5px", fontWeight: 800, cursor: "pointer" }}>
@@ -444,9 +451,103 @@ export default function HrSessionAnalyzerModal({
               Cerrar
             </button>
           </div>
+          </>
+          )}
         </div>
 
         <div style={{ padding: "14px 18px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "14px" }}>
+          {activeTab === "sesiones" ? (
+            <div style={{ background: "#ffffff", borderRadius: "10px", border: "1px solid #e2e8f0", overflow: "hidden" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+                <thead>
+                  <tr style={{ borderBottom: "1px solid #e2e8f0", background: "#f8fafc", color: "#64748b", fontSize: "11px", textAlign: "left" }}>
+                    <th style={{ padding: "10px 12px" }}>Fecha y Hora</th>
+                    <th style={{ padding: "10px 12px" }}>Sesión</th>
+                    <th style={{ padding: "10px 8px", textAlign: "center" }}>Cortes</th>
+                    <th style={{ padding: "10px 8px", textAlign: "center" }}>Jugadores</th>
+                    <th style={{ padding: "10px 8px", textAlign: "center" }} title="Enlazado con GPS">GPS</th>
+                    <th style={{ padding: "10px 8px", textAlign: "center" }} title="Estado de cortes">Estado</th>
+                    <th style={{ padding: "10px 12px", textAlign: "right" }}>Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    ...(devices.some((d) => d.history?.length > 0)
+                      ? [{ id: "LIVE", title: sessionTitle || "Sesión actual en directo", date: sessionDate, savedAt: Date.now(), linkedGps, periods, devices: devices.filter((d) => d.history?.length > 0) }]
+                      : []),
+                    ...savedSessions,
+                  ].map((ses) => {
+                    const pNames = (ses.devices || [])
+                      .map((d) => {
+                        const jug = (jugadores || []).find((j: any) => j.id === d.playerId);
+                        return jug ? (jug.apodo || jug.nombre) : d.name;
+                      })
+                      .join(", ");
+                    const isCut = (ses.periods?.length || 0) > 1;
+                    const tStart = ses.devices?.[0]?.history?.[0]?.ts;
+                    const tEnd = ses.devices?.[0]?.history?.[ses.devices[0].history.length - 1]?.ts;
+                    const timeRange = tStart && tEnd ? `${fmtTime(tStart).slice(0, 5)} - ${fmtTime(tEnd).slice(0, 5)}` : new Date(ses.savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+                    return (
+                      <tr key={ses.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                        <td style={{ padding: "10px 12px", fontWeight: 700, color: "#0f172a", whiteSpace: "nowrap" }}>
+                          {ses.date} <span style={{ color: "#64748b", fontWeight: 600 }}>{timeRange}</span>
+                        </td>
+                        <td style={{ padding: "10px 12px", fontWeight: 800, color: "#0f172a" }}>
+                          {ses.title || "Sesión de entrenamiento"}
+                          {ses.id === "LIVE" && <span style={{ marginLeft: "6px", fontSize: "10px", padding: "1px 6px", borderRadius: "999px", background: "#dbeafe", color: "#1e40af" }}>En directo</span>}
+                        </td>
+                        <td style={{ padding: "10px 8px", textAlign: "center", fontWeight: 800, color: "#1e3a8a" }}>
+                          {ses.periods?.length || 1}
+                        </td>
+                        <td style={{ padding: "10px 8px", textAlign: "center" }}>
+                          <span
+                            title={pNames || "Sin jugadores"}
+                            style={{ display: "inline-block", padding: "2px 8px", borderRadius: "999px", background: "#f1f5f9", color: "#0f172a", fontWeight: 800, cursor: "help" }}
+                          >
+                            {ses.devices?.length || 0}
+                          </span>
+                        </td>
+                        <td style={{ padding: "10px 8px", textAlign: "center" }}>
+                          <span title={ses.linkedGps ? "Enlazada con GPS" : "Sin enlazar con GPS"} style={{ fontSize: "13px", opacity: ses.linkedGps ? 1 : 0.3 }}>
+                            🔗
+                          </span>
+                        </td>
+                        <td style={{ padding: "10px 8px", textAlign: "center" }}>
+                          <span
+                            title={isCut ? "Sesión cortada" : "Pendiente de cortar"}
+                            style={{
+                              display: "inline-block",
+                              width: "11px",
+                              height: "11px",
+                              borderRadius: "50%",
+                              background: isCut ? "#22c55e" : "#f59e0b",
+                            }}
+                          />
+                        </td>
+                        <td style={{ padding: "10px 12px", textAlign: "right" }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveSavedSessionId(ses.id);
+                              setSessionTitle(ses.title || "Sesión de entrenamiento");
+                              setLinkedGps(Boolean(ses.linkedGps));
+                              if (Array.isArray(ses.periods) && ses.periods.length > 0) setPeriods(ses.periods);
+                              setActiveTab("cortar");
+                            }}
+                            title="Abrir para cortar / analizar"
+                            style={{ padding: "5px 9px", borderRadius: "6px", border: "none", background: "#86efac", color: "#14532d", fontWeight: 900, cursor: "pointer", fontSize: "13px" }}
+                          >
+                            ☰
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+          <>
           {/* Cortes / Periodos */}
           <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", background: "#f8fafc", padding: "10px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
             {periods.map((p) => {
@@ -530,6 +631,8 @@ export default function HrSessionAnalyzerModal({
               })}
             </div>
           </div>
+          </>
+          )}
         </div>
 
         <div style={{ padding: "10px 18px", borderTop: "1px solid #e2e8f0", background: "#f8fafc", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
