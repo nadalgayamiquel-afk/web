@@ -8568,7 +8568,7 @@ export function CalendarGrid({
 
               {/* SECCIÓN PLAN INDIVIDUAL (SOLO JUGADORES CON PLAN ACTIVO HOY) */}
               {(() => {
-                const playersWithPlan = jugadoresVisibles.filter((j: any) => (activePlansByPlayer[j.id]?.length || 0) > 0);
+                const playersWithPlan = (jugadores || []).filter((j: any) => (activePlansByPlayer[j.id]?.length || 0) > 0);
                 if (playersWithPlan.length === 0) return null;
                 return (
                   <>
