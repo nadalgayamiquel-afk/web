@@ -102,8 +102,6 @@ export default function HrSessionAnalyzerModal({
   const [saveToTests, setSaveToTests] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
-  if (!isOpen) return null;
-
   // Media del equipo por bucket de 10s
   const teamSeries = useMemo(() => {
     const step = 10000;
@@ -122,6 +120,8 @@ export default function HrSessionAnalyzerModal({
     }
     return buckets;
   }, [activeDevices, minTs, maxTs]);
+
+  if (!isOpen) return null;
 
   const handleLinkGpsCuts = () => {
     const extracted: HrTaskPeriod[] = [];
