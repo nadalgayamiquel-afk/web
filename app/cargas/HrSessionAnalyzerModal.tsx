@@ -89,7 +89,22 @@ export default function HrSessionAnalyzerModal({
   const [linkedGps, setLinkedGps] = useState<boolean>(false);
 
   const effectiveDevices = useMemo(() => {
-    if (activeSavedSessionId === "LIVE") return devices;
+    if (activeSavedSessionId === "LIVE") {
+      const hasLive = devices.some((d) => Array.isArray(d.history) && d.history.length > 0);
+      if (hasLive) return devices;
+      if (typeof window !== "undefined") {
+        try {
+          const raw = localStorage.getItem("ble_live_session_v1");
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed?.devices) && parsed.devices.some((d: any) => d.history?.length > 0)) {
+              return parsed.devices;
+            }
+          }
+        } catch {}
+      }
+      return devices;
+    }
     const found = savedSessions.find((s) => s.id === activeSavedSessionId);
     return found ? found.devices : devices;
   }, [activeSavedSessionId, savedSessions, devices]);
@@ -376,7 +391,7 @@ export default function HrSessionAnalyzerModal({
                 onClick={() => setActiveTab("sesiones")}
                 style={{ padding: "5px 10px", borderRadius: "6px", border: "none", background: activeTab === "sesiones" ? "#ffffff" : "transparent", color: activeTab === "sesiones" ? "#0f172a" : "#cbd5e1", fontSize: "11.5px", fontWeight: 800, cursor: "pointer" }}
               >
-                📋 Sesiones ({savedSessions.length + (devices.some((d) => d.history?.length > 0) ? 1 : 0)})
+                📋 Sesiones ({savedSessions.length + (activeDevices.length > 0 ? 1 : 0)})
               </button>
               <button
                 type="button"
@@ -470,8 +485,8 @@ export default function HrSessionAnalyzerModal({
                 </thead>
                 <tbody>
                   {[
-                    ...(devices.some((d) => d.history?.length > 0)
-                      ? [{ id: "LIVE", title: sessionTitle || "Sesión actual en directo", date: sessionDate, savedAt: Date.now(), linkedGps, periods, devices: devices.filter((d) => d.history?.length > 0) }]
+                    ...(activeDevices.length > 0
+                      ? [{ id: "LIVE", title: sessionTitle || "Sesión actual / recuperada", date: sessionDate, savedAt: Date.now(), linkedGps, periods, devices: activeDevices }]
                       : []),
                     ...savedSessions,
                   ].map((ses) => {
