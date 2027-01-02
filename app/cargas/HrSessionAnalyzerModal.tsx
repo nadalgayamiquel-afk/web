@@ -18,6 +18,7 @@ export type HrTaskPeriod = {
   name: string;
   startTs: number;
   endTs: number;
+  locked?: boolean;
   // Overrides por jugador_id: { [playerId]: { startTs, endTs } }
   playerOverrides?: Record<string, { startTs: number; endTs: number }>;
 };
@@ -112,8 +113,9 @@ export default function HrSessionAnalyzerModal({
   }, [activeDevices]);
 
   const [periods, setPeriods] = useState<HrTaskPeriod[]>(() => [
-    { id: `p_${Date.now()}`, name: "Sesión Completa", startTs: minTs, endTs: maxTs },
+    { id: `p_${Date.now()}`, name: "Sesión Completa", startTs: minTs, endTs: maxTs, locked: true },
   ]);
+  const [newCutMins, setNewCutMins] = useState<number>(10);
   const [selectedPlayerFilter, setSelectedPlayerFilter] = useState<string>("ALL");
   const [lagOffsetSec, setLagOffsetSec] = useState<number>(0);
   const [saveToTests, setSaveToTests] = useState<boolean>(false);
@@ -206,7 +208,7 @@ export default function HrSessionAnalyzerModal({
 
       setPeriods((prev) =>
         prev.map((p) => {
-          if (p.id !== dragState.periodId) return p;
+          if (p.id !== dragState.periodId || p.locked) return p;
           if (dragState.playerId) {
             const cur = p.playerOverrides?.[dragState.playerId] || { startTs: p.startTs, endTs: p.endTs };
             const updated =
@@ -291,15 +293,19 @@ export default function HrSessionAnalyzerModal({
                 {p.name}
               </text>
               {/* Handle inicio */}
-              <g onPointerDown={(e) => handlePeriodEdgePointerDown(e, p.id, "start", playerId)} style={{ cursor: "ew-resize" }}>
-                <rect x={x1 - 5} y={padT + plotH / 2 - 11} width={10} height={22} rx={4} fill="#ffffff" stroke="#1e3a8a" strokeWidth={1.5} />
-                <text x={x1} y={padT + plotH / 2 + 3} fontSize="9" fontWeight="900" fill="#1e3a8a" textAnchor="middle">⋮</text>
-              </g>
+              {!p.locked && (
+                <g onPointerDown={(e) => handlePeriodEdgePointerDown(e, p.id, "start", playerId)} style={{ cursor: "ew-resize" }}>
+                  <rect x={x1 - 5} y={padT + plotH / 2 - 11} width={10} height={22} rx={4} fill="#ffffff" stroke="#1e3a8a" strokeWidth={1.5} />
+                  <text x={x1} y={padT + plotH / 2 + 3} fontSize="9" fontWeight="900" fill="#1e3a8a" textAnchor="middle">⋮</text>
+                </g>
+              )}
               {/* Handle fin */}
-              <g onPointerDown={(e) => handlePeriodEdgePointerDown(e, p.id, "end", playerId)} style={{ cursor: "ew-resize" }}>
-                <rect x={x2 - 5} y={padT + plotH / 2 - 11} width={10} height={22} rx={4} fill="#ffffff" stroke="#1e3a8a" strokeWidth={1.5} />
-                <text x={x2} y={padT + plotH / 2 + 3} fontSize="9" fontWeight="900" fill="#1e3a8a" textAnchor="middle">⋮</text>
-              </g>
+              {!p.locked && (
+                <g onPointerDown={(e) => handlePeriodEdgePointerDown(e, p.id, "end", playerId)} style={{ cursor: "ew-resize" }}>
+                  <rect x={x2 - 5} y={padT + plotH / 2 - 11} width={10} height={22} rx={4} fill="#ffffff" stroke="#1e3a8a" strokeWidth={1.5} />
+                  <text x={x2} y={padT + plotH / 2 + 3} fontSize="9" fontWeight="900" fill="#1e3a8a" textAnchor="middle">⋮</text>
+                </g>
+              )}
             </g>
           );
         })}
@@ -387,13 +393,45 @@ export default function HrSessionAnalyzerModal({
             <button type="button" onClick={handleLinkGpsCuts} style={{ padding: "6px 10px", borderRadius: "6px", border: "none", background: "#2563eb", color: "#ffffff", fontSize: "11.5px", fontWeight: 800, cursor: "pointer" }}>
               🔗 Enlazar cortes del GPS
             </button>
-            <button
-              type="button"
-              onClick={() => setPeriods((prev) => [...prev, { id: `m_${Date.now()}`, name: `Tarea ${prev.length + 1}`, startTs: minTs, endTs: maxTs }])}
-              style={{ padding: "6px 10px", borderRadius: "6px", border: "none", background: "#f59e0b", color: "#ffffff", fontSize: "11.5px", fontWeight: 800, cursor: "pointer" }}
-            >
-              + Corte manual
-            </button>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: "3px", background: "#f59e0b", padding: "3px 6px", borderRadius: "6px" }}>
+              <button
+                type="button"
+                title="Añadir corte ANTES del último corte"
+                onClick={() => {
+                  const durMs = Math.max(1, newCutMins) * 60000;
+                  const ref = periods[periods.length - 1];
+                  const endTs = ref ? ref.startTs : maxTs;
+                  const startTs = Math.max(minTs, endTs - durMs);
+                  setPeriods((prev) => [...prev, { id: `m_${Date.now()}`, name: `Tarea ${prev.length + 1}`, startTs, endTs }]);
+                }}
+                style={{ padding: "3px 6px", borderRadius: "4px", border: "none", background: "rgba(255,255,255,0.22)", color: "#ffffff", fontSize: "11px", fontWeight: 900, cursor: "pointer" }}
+              >
+                ◀ Pre
+              </button>
+              <input
+                type="number"
+                min={1}
+                value={newCutMins}
+                onChange={(e) => setNewCutMins(Math.max(1, Number(e.target.value) || 1))}
+                title="Duración del nuevo corte (min)"
+                style={{ width: "36px", padding: "2px 3px", borderRadius: "4px", border: "none", fontSize: "11px", fontWeight: 800, textAlign: "center", color: "#0f172a" }}
+              />
+              <span style={{ fontSize: "10px", fontWeight: 800, color: "#ffffff" }}>m</span>
+              <button
+                type="button"
+                title="Añadir corte DESPUÉS del último corte"
+                onClick={() => {
+                  const durMs = Math.max(1, newCutMins) * 60000;
+                  const ref = periods[periods.length - 1];
+                  const startTs = ref && ref.endTs < maxTs ? ref.endTs : minTs;
+                  const endTs = Math.min(maxTs, startTs + durMs);
+                  setPeriods((prev) => [...prev, { id: `m_${Date.now()}`, name: `Tarea ${prev.length + 1}`, startTs, endTs }]);
+                }}
+                style={{ padding: "3px 6px", borderRadius: "4px", border: "none", background: "rgba(255,255,255,0.22)", color: "#ffffff", fontSize: "11px", fontWeight: 900, cursor: "pointer" }}
+              >
+                Post ▶
+              </button>
+            </div>
             <button type="button" onClick={() => handleShiftAll(-15)} style={{ padding: "5px 8px", borderRadius: "6px", border: "1px solid #475569", background: "transparent", color: "#ffffff", fontSize: "11px", fontWeight: 700, cursor: "pointer" }}>
               ◀ -15s
             </button>
@@ -409,18 +447,47 @@ export default function HrSessionAnalyzerModal({
         <div style={{ padding: "14px 18px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "14px" }}>
           {/* Cortes / Periodos */}
           <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", background: "#f8fafc", padding: "10px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
-            {periods.map((p) => (
-              <div key={p.id} style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#ffffff", padding: "4px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "11px" }}>
-                <input
-                  type="text"
-                  value={p.name}
-                  onChange={(e) => setPeriods((prev) => prev.map((x) => (x.id === p.id ? { ...x, name: e.target.value } : x)))}
-                  style={{ border: "none", fontWeight: 800, width: "110px", outline: "none", color: "#0f172a" }}
-                />
-                <span style={{ color: "#64748b", fontWeight: 700 }}>{fmtTime(p.startTs)} - {fmtTime(p.endTs)}</span>
-                <button type="button" onClick={() => setPeriods((prev) => prev.filter((x) => x.id !== p.id))} style={{ border: "none", background: "transparent", color: "#dc2626", fontWeight: 900, cursor: "pointer" }}>✕</button>
-              </div>
-            ))}
+            {periods.map((p) => {
+              const durMins = Math.max(1, Math.round((p.endTs - p.startTs) / 60000));
+              return (
+                <div key={p.id} style={{ display: "inline-flex", alignItems: "center", gap: "5px", background: p.locked ? "#f1f5f9" : "#ffffff", padding: "4px 8px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "11px" }}>
+                  <button
+                    type="button"
+                    onClick={() => setPeriods((prev) => prev.map((x) => (x.id === p.id ? { ...x, locked: !x.locked } : x)))}
+                    title={p.locked ? "Desbloquear periodo" : "Bloquear periodo"}
+                    style={{ border: "none", background: "transparent", cursor: "pointer", padding: 0, fontSize: "12px" }}
+                  >
+                    {p.locked ? "🔒" : "🔓"}
+                  </button>
+                  <input
+                    type="text"
+                    disabled={Boolean(p.locked)}
+                    value={p.name}
+                    onChange={(e) => setPeriods((prev) => prev.map((x) => (x.id === p.id ? { ...x, name: e.target.value } : x)))}
+                    style={{ border: "none", fontWeight: 800, width: "100px", outline: "none", color: "#0f172a", background: "transparent" }}
+                  />
+                  <span style={{ color: "#64748b", fontWeight: 700 }}>{fmtTime(p.startTs)} - {fmtTime(p.endTs)}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    disabled={Boolean(p.locked)}
+                    value={durMins}
+                    onChange={(e) => {
+                      const m = Math.max(1, Number(e.target.value) || 1);
+                      setPeriods((prev) =>
+                        prev.map((x) => (x.id === p.id ? { ...x, endTs: Math.min(maxTs, x.startTs + m * 60000) } : x))
+                      );
+                    }}
+                    title="Duración (min)"
+                    style={{ width: "36px", padding: "1px 3px", borderRadius: "4px", border: "1px solid #cbd5e1", fontSize: "10.5px", fontWeight: 800, textAlign: "center", color: "#1e3a8a", background: p.locked ? "#e2e8f0" : "#ffffff" }}
+                  />
+                  <span style={{ fontSize: "10px", color: "#64748b", fontWeight: 700 }}>m</span>
+                  {!p.locked && (
+                    <button type="button" onClick={() => setPeriods((prev) => prev.filter((x) => x.id !== p.id))} style={{ border: "none", background: "transparent", color: "#dc2626", fontWeight: 900, cursor: "pointer" }}>✕</button>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           {/* Equipo */}
