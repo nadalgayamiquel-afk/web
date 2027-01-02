@@ -400,8 +400,9 @@ export default function HrSessionAnalyzerModal({
                 onClick={() => {
                   const durMs = Math.max(1, newCutMins) * 60000;
                   const ref = periods[periods.length - 1];
-                  const endTs = ref ? ref.startTs : maxTs;
-                  const startTs = Math.max(minTs, endTs - durMs);
+                  const isFullSession = !ref || /sesi[oó]n completa/i.test(ref.name);
+                  const startTs = isFullSession ? minTs : Math.max(minTs, ref.startTs - durMs);
+                  const endTs = isFullSession ? Math.min(maxTs, minTs + durMs) : ref.startTs;
                   setPeriods((prev) => [...prev, { id: `m_${Date.now()}`, name: `Tarea ${prev.length + 1}`, startTs, endTs }]);
                 }}
                 style={{ padding: "3px 6px", borderRadius: "4px", border: "none", background: "rgba(255,255,255,0.22)", color: "#ffffff", fontSize: "11px", fontWeight: 900, cursor: "pointer" }}
@@ -423,7 +424,8 @@ export default function HrSessionAnalyzerModal({
                 onClick={() => {
                   const durMs = Math.max(1, newCutMins) * 60000;
                   const ref = periods[periods.length - 1];
-                  const startTs = ref && ref.endTs < maxTs ? ref.endTs : minTs;
+                  const isFullSession = !ref || /sesi[oó]n completa/i.test(ref.name);
+                  const startTs = isFullSession ? minTs : (ref.endTs < maxTs ? ref.endTs : minTs);
                   const endTs = Math.min(maxTs, startTs + durMs);
                   setPeriods((prev) => [...prev, { id: `m_${Date.now()}`, name: `Tarea ${prev.length + 1}`, startTs, endTs }]);
                 }}
