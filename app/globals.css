@@ -1806,6 +1806,49 @@ html[data-device-mode="desktop"] .athletes-grid {
   }
 }
 
+/* ─── ADAPTACIÓN INTELIGENTE A MÓVIL VERTICAL (Cargas, Planificación, Informes) ─── */
+@media (max-width: 768px) {
+  html,
+  body {
+    max-width: 100vw !important;
+    overflow-x: hidden !important;
+  }
+
+  main,
+  .general-report-card,
+  .calendar-container {
+    max-width: 100% !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Apilar gráficos de informes en 1 columna en móvil */
+  .microciclo-player-charts-row {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+  }
+
+  .gps-chart-card {
+    padding: 10px !important;
+  }
+
+  /* Tablas y matrices anchas con scroll horizontal fluido dentro de su contenedor */
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Cabeceras y barras de herramientas flexibles en móvil */
+  header {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    padding: 10px !important;
+  }
+}
+
 
 
 
